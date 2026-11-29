@@ -2458,4 +2458,94 @@ $("pSet").querySelectorAll("button").forEach((b) => {
     return r;
   };
 })();
+/* ===== बिना नेट के खुलना + बैकअप / वापस लाना ===== */
+(function () {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+  const box = E("div", "box");
+  box.append(E("h3", "", "💾 " + T("बैकअप और बिना नेट", "Backup and offline"), "margin:0 0 8px"));
+  const off = E("div", "mut", "📴 " + T("बिना नेट: जाँच रहे हैं...", "Offline: checking..."), "margin-bottom:8px;font-weight:700");
+  const last = E("div", "mut", "", "margin-bottom:8px");
+  const b1 = E("button", "btn", "⬇️ " + T("बैकअप फ़ाइल बनाएँ", "Make backup file"));
+  const b2 = E("button", "btn btn2", "♻️ " + T("बैकअप से वापस लाएँ", "Restore from backup"));
+  const b3 = E("button", "btn btn2", "📄 " + T("Excel वाली फ़ाइल (CSV)", "Excel file (CSV)"));
+  const fin = E("input"); fin.type = "file"; fin.accept = ".json,application/json"; fin.style.display = "none";
+  box.append(off, last, b1, b2, b3, fin);
+  $("pSet").append(box);
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").then(() => {
+      off.textContent = "📴 " + T("बिना नेट: चालू ✔️ (एक बार नेट के साथ खुलने के बाद)", "Offline: ON ✔️ (after opening once with internet)");
+      off.style.color = "#2e7d32";
+    }).catch(() => {
+      off.textContent = "📴 " + T("बिना नेट: बंद (GitHub में sw.js फ़ाइल नहीं मिली)", "Offline: OFF (sw.js file not found on GitHub)");
+      off.style.color = "#c62828";
+    });
+  } else off.textContent = "📴 " + T("बिना नेट: ये ब्राउज़र नहीं चलाता", "Offline: not supported");
+
+  const stamp = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const showLast = () => {
+    const t = Number(localStorage.getItem("rlBak") || 0);
+    if (!t) { last.textContent = "🕒 " + T("अभी तक कोई बैकअप नहीं बना", "No backup made yet"); last.style.color = "#c62828"; return; }
+    const days = Math.floor((Date.now() - t) / 86400000);
+    last.textContent = "🕒 " + T("पिछला बैकअप: ", "Last backup: ") + new Date(t).toLocaleDateString("hi-IN") + (days ? T(" (" + days + " दिन पहले)", " (" + days + " days ago)") : T(" (आज)", " (today)"));
+    last.style.color = days >= 7 ? "#c62828" : "";
+  };
+  showLast();
+  const give = async (blob, name) => {
+    const f = new File([blob], name, { type: blob.type });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return true; }
+    } catch (e) { if (e && e.name === "AbortError") return false; }
+    const a = E("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+    return true;
+  };
+  b1.onclick = async () => {
+    const items = ITEMS.filter(mine).map((x) => { const o = Object.assign({}, x); delete o.id; return o; });
+    if (!items.length) return alert(T("इस दुकान में अभी कोई सामान नहीं", "No items in this shop yet"));
+    let history = [];
+    try { history = (await getDocs(collection(db, "history"))).docs.map((d) => d.data()).filter((r) => (r.shop || "मेरी दुकान") === S.shop); } catch (e) {}
+    const data = JSON.stringify({ app: "ratelist", v: 1, shop: S.shop, t: Date.now(), items, history });
+    const ok = await give(new Blob([data], { type: "application/json" }), "ratelist-" + String(S.shop).replace(/[^\w\u0900-\u097f]+/g, "-") + "-" + stamp() + ".json");
+    if (!ok) return;
+    localStorage.setItem("rlBak", String(Date.now()));
+    showLast();
+    alert("✔️ " + T("बैकअप बन गया: " + items.length + " सामान। इस फ़ाइल को WhatsApp पर ख़ुद को या Google Drive में भेजकर संभाल लें।", "Backup made: " + items.length + " items."));
+  };
+  b3.onclick = async () => {
+    const q = (s) => '"' + String(s == null ? "" : s).replace(/"/g, '""') + '"';
+    const rows = ITEMS.filter(mine).map((x) => [nm(x), x.vendor, x.size, x.unit, x.buyPrice, x.sellPrice].map(q).join(","));
+    if (!rows.length) return alert(T("इस दुकान में अभी कोई सामान नहीं", "No items in this shop yet"));
+    const csv = "\uFEFF" + ["सामान", "होलसेलर", "साइज़", "यूनिट", "ख़रीद", "बेच"].join(",") + "\n" + rows.join("\n");
+    await give(new Blob([csv], { type: "text/csv" }), "ratelist-" + stamp() + ".csv");
+  };
+
+  const k = (x) => (String(x.Item || x.name || "") + "|" + String(x.vendor || "") + "|" + String(x.size || "")).trim().toLowerCase();
+  b2.onclick = () => { fin.value = ""; fin.click(); };
+  fin.onchange = async () => {
+    const f = fin.files[0];
+    if (!f) return;
+    let data;
+    try { data = JSON.parse(await f.text()); } catch (e) { return alert(T("ये बैकअप वाली फ़ाइल नहीं है", "This is not a backup file")); }
+    if (!data || data.app !== "ratelist" || !Array.isArray(data.items)) return alert(T("ये बैकअप वाली फ़ाइल नहीं है", "This is not a backup file"));
+    const have = new Map(ITEMS.filter(mine).map((x) => [k(x), x]));
+    const add = data.items.filter((x) => !have.has(k(x)));
+    const chg = data.items.filter((x) => { const o = have.get(k(x)); return o && (Number(o.buyPrice) !== Number(x.buyPrice) || Number(o.sellPrice) !== Number(x.sellPrice)); });
+    if (!add.length && !chg.length) return alert(T("सब कुछ पहले से ठीक है", "Everything is already up to date"));
+    if (!confirm(T("बैकअप से " + add.length + " सामान वापस जुड़ेंगे। आगे बढ़ें?", add.length + " items will be added back. Continue?"))) return;
+    let n = 0;
+    for (const x of add) {
+      const d = Object.assign({}, x, { shop: S.shop });
+      delete d.id;
+      try { await addDoc(collection(db, "items"), d); n++; } catch (e) {}
+    }
+    let m = 0;
+    if (chg.length && confirm(T(chg.length + " सामान के भाव अभी अलग हैं। बैकअप वाले भाव लगा दें?", chg.length + " items have different prices. Use backup prices?"))) {
+      for (const x of chg) {
+        const o = have.get(k(x));
+        try { await updateDoc(doc(db, "items", o.id), { buyPrice: Number(x.buyPrice) || 0, sellPrice: Number(x.sellPrice) || 0 }); m++; } catch (e) {}
+      }
+    }
+    alert("✔️ " + T(n + " सामान वापस जुड़े" + (m ? ", " + m + " के भाव बदले" : ""), n + " items restored" + (m ? ", " + m + " prices changed" : "")));
+  };
+})();
 
