@@ -2548,4 +2548,236 @@ $("pSet").querySelectorAll("button").forEach((b) => {
     alert("✔️ " + T(n + " सामान वापस जुड़े" + (m ? ", " + m + " के भाव बदले" : ""), n + " items restored" + (m ? ", " + m + " prices changed" : "")));
   };
 })();
+/* ===== शुरू वाला बिल तरीका (एक बार पूछना) + सामान की फ़ोटो: कैमरा / गैलरी ===== */
+(function () {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+  /* ---- छपा बिल / हाथ का पर्चा वाले बटन छिपाना (अब ज़रूरत नहीं) ---- */
+  const p1 = [...document.querySelectorAll("#pAdd button")].find((b) => /छपा बिल|Printed bill/.test(b.textContent));
+  if (p1 && p1.parentNode.classList.contains("row")) p1.parentNode.style.display = "none";
+
+  /* ---- मॉडल: हल्का (lite) नहीं, पूरा ---- */
+  const model = () => {
+    let m = localStorage.getItem("rlModel") || "models/gemini-3.8-flash";
+    if (/lite/.test(m)) { m = m.replace(/-lite$/, ""); localStorage.setItem("rlModel", m); }
+    return m;
+  };
+  model();
+
+  /* ---- सीधा fetch (बीच के सारे पुराने सुधार छोड़कर) ---- */
+  const ifr = document.createElement("iframe");
+  ifr.style.display = "none";
+  document.body.append(ifr);
+  const raw = (u, o) => ifr.contentWindow.fetch(u, o);
+
+  const shrink = (b64) => new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => {
+      const r = Math.min(1, 1024 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      ok(c.toDataURL("image/jpeg", 0.8).split(",")[1]);
+    };
+    img.onerror = () => ok(b64);
+    img.src = "data:image/jpeg;base64," + b64;
+  });
+  const EXTRA = " IMPORTANT: Write every item name in English letters (Roman script), e.g. 'हल्दी' -> 'Haldi', 'माचा चाय' -> 'Macha chai'. If it matches an existing item name, use that exact existing name. " +
+    "The whole photo is one bill from ONE wholesaler: find the wholesaler/shop name written on the bill and put that same name in vendor for every line (use the existing wholesaler name if it matches; leave empty if not written).";
+  const RULE = " PRICE RULES (very important): buy and sell must always be the price of ONE single piece/unit, never the total of a bundle or line. " +
+    "Bills often show a pack count like '3P', '6P', '12 pcs', '6 Set' and a total amount; in that case buy = total amount divided by that count, rounded to 2 decimals. " +
+    "If the bill has separate Rate and Amount columns, use Rate (per piece), not Amount. If MRP per piece is written, put it in sell. " +
+    "Put the pack count (like '6P') in size only if it is part of the product name; otherwise keep the real pack size like '100g'. Think carefully about the numbers before answering.";
+
+  /* नाम और साइज़ मिलाना */
+  const U = [
+    [/^(kilograms?|kilos?|kgs?|किलोग्राम|किलो|कि\.?ग्रा\.?|केजी)$/, "kg"], [/^(grams?|grms?|gms?|gm|g|ग्राम|ग्रा\.?|जी)$/, "g"],
+    [/^(litres?|liters?|ltrs?|lt|l|लीटर|ली\.?)$/, "l"], [/^(millilitres?|milliliters?|ml|मिली|एमएल)$/, "ml"],
+    [/^(pieces?|pcs?|पीस|नग)$/, "pc"], [/^(packets?|pkts?|pack|पैकेट)$/, "pkt"], [/^(dozens?|dz|दर्जन)$/, "dz"]
+  ];
+  const base = (s) => String(s || "").normalize("NFC").replace(/़/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const size = (s) => {
+    let t = base(s).replace(/(\d)\s*([^\d\s.])/g, "$1 $2").replace(/([^\d\s.])(\d)/g, "$1 $2");
+    const p = t.split(" ");
+    for (let i = 0; i < p.length; i++) for (const [re, u] of U) if (re.test(p[i].replace(/\.$/, ""))) { p[i] = u; break; }
+    t = p.join(" ");
+    const m = /^([\d.]+) (kg|g|l|ml)$/.exec(t);
+    if (m) return (m[2] === "kg" || m[2] === "g" ? "w" : "v") + Math.round(parseFloat(m[1]) * ({ kg: 1000, g: 1, l: 1000, ml: 1 })[m[2]]);
+    return t.replace(/\s+/g, "");
+  };
+  const nameOk = (a, x) => { const n = base(a); return n && (n === base(nm(x)) || (x.alt && n === base(x.alt))); };
+  const match = (row) => {
+    const mineI = ITEMS.filter(mine);
+    let o = mineI.find((x) => nameOk(row.name, x) && base(row.vendor) === base(x.vendor) && size(row.size) === size(x.size));
+    if (!o && !row.vendor) { const c = mineI.filter((x) => nameOk(row.name, x) && size(row.size) === size(x.size)); if (c.length === 1) o = c[0]; }
+    if (o) { row.name = nm(o); row.vendor = o.vendor || ""; row.size = o.size || ""; }
+    return row;
+  };
+
+  /* आज की गिनती (गिनती वाले डिब्बे के साथ) */
+  const day = () => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date()); } catch (e) { return new Date(Date.now() - 8 * 3600000).toISOString().slice(0, 10); } };
+  const cnt = () => { let c = {}; try { c = JSON.parse(localStorage.getItem("rlCount") || "{}"); } catch (e) {} if (c.d !== day()) c = { d: day(), f: 0, l: 0 }; return c; };
+  const bump = () => { const c = cnt(); c.f++; localStorage.setItem("rlCount", JSON.stringify(c)); };
+  const res = (status, msg) => new Response(JSON.stringify({ error: { message: msg } }), { status, headers: { "Content-Type": "application/json" } });
+
+  const prev = window.fetch;
+  window.fetch = async (url, opt) => {
+    if (typeof url !== "string" || !url.includes(":generateContent") || window.__show17 || !opt || typeof opt.body !== "string") return prev(url, opt);
+    if (cnt().f >= 20) return res(400, T("आज की Google सीमा (20 बिल) पूरी हो गई। दोपहर 1:30 बजे के बाद फिर चलेगा।", "Today's Google limit (20) is used up. Works again after 1:30 PM."));
+    let body;
+    try { body = JSON.parse(opt.body); } catch (e) { return prev(url, opt); }
+    const parts = body.contents[0].parts;
+    if (parts[0] && parts[0].text) {
+      if (!parts[0].text.includes("IMPORTANT: Write every item name")) parts[0].text += EXTRA;
+      if (!parts[0].text.includes("PRICE RULES")) parts[0].text += RULE;
+    }
+    const pic = parts.find((p) => p.inline_data);
+    if (pic) pic.inline_data.data = await shrink(pic.inline_data.data);
+    body.generationConfig = { responseMimeType: "application/json", temperature: 0 };
+    const key = String(localStorage.getItem("rlKey") || "").replace(/[^\x21-\x7E]/g, "");
+    const t0 = Date.now();
+    const go = (m) => raw("https://generativelanguage.googleapis.com/v1beta/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body) });
+    let r;
+    try { r = await go(model()); } catch (e) { return res(503, "network"); }
+    bump();
+    if (!r.ok) {
+      const j = await r.json().catch(() => null);
+      const msg = (j && j.error && j.error.message) || ("HTTP " + r.status);
+      const hint = /use\s+(models\/[\w.\-]+)/i.exec(msg);
+      if (hint) {
+        localStorage.setItem("rlModel", hint[1].replace(/[.\-]+$/, ""));
+        try { r = await go(model()); bump(); } catch (e) { return res(503, "network"); }
+      } else {
+        if (/PerDay|per day/i.test(msg)) return res(400, T("आज की Google सीमा पूरी हो गई। दोपहर 1:30 बजे के बाद फिर चलेगा।", "Today's Google limit is used up. Works again after 1:30 PM."));
+        if (r.status === 429 || r.status === 503 || r.status === 500) return res(503, T("Google पर भीड़ है", "Google is busy"));
+        return res(r.status, msg);
+      }
+      if (!r.ok) { const j2 = await r.json().catch(() => null); return res(r.status, (j2 && j2.error && j2.error.message) || ("HTTP " + r.status)); }
+    }
+    window.__readSec = Math.round((Date.now() - t0) / 1000);
+    try {
+      const j = await r.json();
+      const part = j.candidates[0].content.parts.find((p) => p.text && !p.thought) || j.candidates[0].content.parts.find((p) => p.text);
+      const rows = JSON.parse(part.text.replace(/^[^\[]*/, "").replace(/[^\]]*$/, ""));
+      const out = (Array.isArray(rows) ? rows : []).map(match);
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(out) }] } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+    } catch (e) {
+      return res(400, T("AI का जवाब समझ नहीं आया, फ़ोटो दोबारा डालें", "Could not understand the AI answer, try the photo again"));
+    }
+  };
+
+  /* ---- सामान की फ़ोटो: कैमरा या गैलरी ---- */
+  const oldBtn = [...document.querySelectorAll("#pAdd button")].find((b) => /सामान की फ़ोटो|Item photo/.test(b.textContent));
+  if (oldBtn) oldBtn.parentNode.style.display = "none";
+  let img = null;
+  const load = async (file) => {
+    try { return await createImageBitmap(file); } catch (e) {
+      return await new Promise((ok, bad) => {
+        const fr = new FileReader();
+        fr.onload = () => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => bad(new Error("x")); im.src = fr.result; };
+        fr.onerror = () => bad(new Error("x"));
+        fr.readAsDataURL(file);
+      });
+    }
+  };
+  const small = async (file) => {
+    const src = await load(file);
+    const r = Math.min(1, 360 / Math.max(src.width, src.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(src.width * r); c.height = Math.round(src.height * r);
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.7);
+  };
+  const wrap = E("div", "", null, "margin-top:12px");
+  const lab = E("div", "mut", "📷 " + T("सामान की फ़ोटो (मर्ज़ी से)", "Item photo (optional)"), "font-weight:700;margin-bottom:6px");
+  const row = E("div", "row", null, "gap:8px;align-items:center");
+  const pv = E("img", "", null, "display:none;width:84px;height:84px;object-fit:cover;border-radius:12px;flex:none");
+  const bc = E("button", "btn btn2", "📷 " + T("कैमरा", "Camera"), "margin:0;flex:1");
+  const bg = E("button", "btn btn2", "🖼️ " + T("गैलरी", "Gallery"), "margin:0;flex:1");
+  const bx = E("button", "pill", "✖", "display:none;flex:none");
+  const ok = E("div", "", "", "color:#2e7d32;font-weight:700;margin-top:4px");
+  const mk = (cap) => { const i = E("input"); i.type = "file"; i.accept = "image/*"; if (cap) i.setAttribute("capture", "environment"); i.style.display = "none"; return i; };
+  const ic = mk(true), ig = mk(false);
+  row.append(pv, bc, bg, bx);
+  wrap.append(lab, row, ok, ic, ig);
+  $("saveItem").before(wrap);
+  const show = (d, msg) => { pv.src = d || ""; pv.style.display = bx.style.display = d ? "" : "none"; ok.textContent = msg || ""; };
+  const draft = () => {
+    try {
+      sessionStorage.setItem("rlDraft", JSON.stringify({ t: Date.now(), img, editId: (typeof editId !== "undefined" && editId) || null,
+        f: ["fName", "fVen", "fSize", "fUnit", "fBuy", "fSell"].map((i) => $(i).value) }));
+    } catch (e) {}
+  };
+  const pick = async (inp) => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    ok.textContent = "⏳";
+    try {
+      img = await small(f);
+      show(img, "✔️ " + T("फ़ोटो लग गई, अब सेव करें", "Photo added, now Save"));
+      draft();
+    } catch (e) { ok.textContent = ""; alert(T("ये फ़ोटो नहीं खुली। कैमरे से खींचकर देखें।", "This photo could not be opened. Try the camera.")); }
+  };
+  bc.onclick = () => { ic.value = ""; ic.click(); };
+  bg.onclick = () => { ig.value = ""; ig.click(); };
+  ic.onchange = () => pick(ic);
+  ig.onchange = () => pick(ig);
+  bx.onclick = () => { img = ""; show(null, T("फ़ोटो हटेगी (सेव करने पर)", "Photo will be removed on Save")); };
+
+  /* नया फ़ॉर्म या बदलने वाला फ़ॉर्म खुलने पर */
+  let lastKey = "";
+  const sync = () => {
+    const eid = (typeof editId !== "undefined" && editId) || "";
+    const k = eid + "|" + $("addTitle").textContent;
+    if (k === lastKey) return;
+    lastKey = k;
+    img = null;
+    const x = eid ? ITEMS.find((i) => i.id === eid) : null;
+    show(x && x.img ? x.img : null, "");
+  };
+  new MutationObserver(sync).observe($("addTitle"), { childList: true, characterData: true, subtree: true });
+  document.querySelector('nav button[data-p="pAdd"]').addEventListener("click", () => setTimeout(sync, 0));
+  sync();
+
+  /* सेव करने पर फ़ोटो जोड़ना */
+  const k = (s) => String(s || "").trim().toLowerCase();
+  $("saveItem").addEventListener("click", () => {
+    try { sessionStorage.removeItem("rlDraft"); } catch (e) {}
+    if (img === null) return;
+    const want = img, n = k($("fName").value), v = k($("fVen").value), z = k($("fSize").value), eid = (typeof editId !== "undefined" && editId) || null;
+    if (!n) return;
+    img = null;
+    const t0 = Date.now();
+    (async () => {
+      await sleep(1500);
+      for (let i = 0; i < 40; i++) {
+        const x = eid ? ITEMS.find((it) => it.id === eid) : (ITEMS.filter(mine).find((it) => (k(it.Item) === n || k(nm(it)) === n) && k(it.vendor) === v && k(it.size) === z) ||
+          ITEMS.filter(mine).filter((it) => (it.t || 0) >= t0 - 1000).sort((a, b) => (b.t || 0) - (a.t || 0))[0]);
+        if (x) { if ((x.img || "") !== want) await updateDoc(doc(db, "items", x.id), { img: want }).catch(() => {}); return; }
+        await sleep(500);
+      }
+    })();
+  }, true);
+
+  /* फ़ोटो लेते समय ऐप बंद हो गई हो तो वापस भरना */
+  (async () => {
+    let d = null;
+    try { d = JSON.parse(sessionStorage.getItem("rlDraft") || "null"); } catch (e) {}
+    if (!d || Date.now() - d.t > 15 * 60000) return;
+    for (let i = 0; i < 20 && !ITEMS.length; i++) await sleep(300);
+    const x = d.editId ? ITEMS.find((i) => i.id === d.editId) : null;
+    document.querySelector('nav button[data-p="pAdd"]').click();
+    await sleep(100);
+    if (x) {
+      editId = x.id;
+      editOld = { b: Number(x.buyPrice) || 0, s: Number(x.sellPrice) || 0 };
+      $("addTitle").textContent = "✏️ सामान बदलें";
+    }
+    ["fName", "fVen", "fSize", "fUnit", "fBuy", "fSell"].forEach((id, i) => { if (d.f[i] != null) $(id).value = d.f[i]; });
+    await sleep(50);
+    img = d.img;
+    if (img) show(img, "✔️ " + T("फ़ोटो लग गई, अब सेव करें", "Photo added, now Save"));
+  })();
+})();
 
