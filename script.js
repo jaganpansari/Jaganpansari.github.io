@@ -1,4 +1,4 @@
-/* ===== टुकड़ा 1 ===== */
+9/* ===== टुकड़ा 1 ===== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, setDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -2779,5 +2779,36 @@ $("pSet").querySelectorAll("button").forEach((b) => {
     img = d.img;
     if (img) show(img, "✔️ " + T("फ़ोटो लग गई, अब सेव करें", "Photo added, now Save"));
   })();
+})();
+/* ===== फ़ोटो खोलने का पक्का तरीका (HEIC वाली फ़ोटो भी) ===== */
+(function () {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+  const orig = window.createImageBitmap.bind(window);
+  const viaUrl = (blob) => new Promise((ok, bad) => {
+    const u = URL.createObjectURL(blob);
+    const im = new Image();
+    im.onload = () => ok(im);
+    im.onerror = () => { URL.revokeObjectURL(u); bad(new Error("decode")); };
+    im.src = u;
+  });
+  const script = (src) => new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.append(s); });
+  const heic = async (blob) => {
+    if (!window.heic2any) await script("https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js");
+    const out = await window.heic2any({ blob, toType: "image/jpeg", quality: 0.85 });
+    return Array.isArray(out) ? out[0] : out;
+  };
+  let warned = 0;
+  window.createImageBitmap = async (src, ...a) => {
+    if (!(src instanceof Blob)) return orig(src, ...a);
+    try { return await orig(src, ...a); } catch (e) {}
+    try { return await viaUrl(src); } catch (e) {}
+    try { const j = await heic(src); return await viaUrl(j); } catch (e) {}
+    if (Date.now() - warned > 3000) {
+      warned = Date.now();
+      alert(T("फ़ोटो नहीं खुली। इसका स्क्रीनशॉट Claude को भेजें:\n", "Photo did not open. Send this screenshot to Claude:\n") +
+        "type: " + (src.type || "?") + " | size: " + Math.round((src.size || 0) / 1024) + " KB | name: " + (src.name || "?"));
+    }
+    throw new Error("x");
+  };
 })();
 
