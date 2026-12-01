@@ -3341,3 +3341,226 @@ $("pSet").querySelectorAll("button").forEach((b) => {
   };
   paint();
 })();
+/* ===== बोलकर लिस्ट के सुधार: गोल माइक, होलसेलर सुझाव, "पहले से है", हिंदी नंबर, पीपे/दर्जन का हिसाब ===== */
+(function () {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+  const ov = [...document.querySelectorAll("body > div")].find((d) => d.querySelector(".vl-g") || [...d.querySelectorAll("button")].some((b) => /अगला सामान|Next item/.test(b.textContent)));
+  if (!ov) return;
+  const mic = [...ov.querySelectorAll("button")].find((b) => b.textContent === "🎤" || b.textContent === "⏹");
+  const save = [...ov.querySelectorAll("button.btn")].pop();
+  const ven = [...ov.querySelectorAll("input")].find((i) => /🏪/.test(i.placeholder));
+  const list = [...ov.children].find((d) => d.tagName === "DIV" && !d.className && !d.style.cssText && d.children.length >= 0 && d.previousElementSibling && d.previousElementSibling.classList.contains("vl-g"));
+  const du = ven && ven.parentNode.querySelector("select");
+  const kk = (s) => String(s || "").trim().toLowerCase();
+
+  /* ---- गोल माइक (ऐप के बाकी माइक जैसा) ---- */
+  const svg = (size) => {
+    const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg");
+    [["width", size], ["height", size], ["viewBox", "0 0 24 24"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", "2"], ["stroke-linecap", "round"]].forEach(([k, v]) => s.setAttribute(k, v));
+    ["M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z", "M19 11a7 7 0 0 1-14 0", "M12 18v3"].forEach((d) => { const p = document.createElementNS(ns, "path"); p.setAttribute("d", d); s.append(p); });
+    return s;
+  };
+  if (mic) {
+    mic.style.cssText = "display:flex;align-items:center;justify-content:center;margin:8px auto 4px;width:66px;height:66px;border-radius:50%;border:0;background:var(--card);color:var(--acc);box-shadow:0 2px 10px #0003";
+    const look = () => {
+      const t = mic.textContent;
+      if (t !== "🎤" && t !== "⏹") return;
+      const on = t === "⏹";
+      mic.dataset.on = on ? "1" : "";
+      mic.textContent = "";
+      mic.append(svg(30));
+      mic.style.background = on ? "var(--acc)" : "var(--card)";
+      mic.style.color = on ? "#fff" : "var(--acc)";
+      mic.style.animation = on ? "glow .8s infinite alternate" : "";
+    };
+    new MutationObserver(look).observe(mic, { childList: true, characterData: true, subtree: true });
+    look();
+  }
+
+  /* ---- होलसेलर: सुझाव + अपना माइक ---- */
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (ven) {
+    const dl = E("datalist"); dl.id = "vlVenList";
+    document.body.append(dl);
+    ven.setAttribute("list", "vlVenList");
+    const fill = () => {
+      const vs = [...new Set(ITEMS.filter(mine).map((x) => (x.vendor || "").trim()).filter(Boolean))].sort();
+      dl.innerHTML = "";
+      vs.forEach((v) => dl.append(E("option", "", v)));
+    };
+    ven.addEventListener("focus", fill);
+    fill();
+    const vm = E("button", "", null, "width:44px;height:44px;border-radius:50%;border:0;background:var(--card);color:var(--acc);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px #0002;align-self:center");
+    vm.append(svg(20));
+    ven.parentNode.style.gridTemplateColumns = "1fr 44px 100px";
+    ven.after(vm);
+    vm.onclick = () => {
+      if (!R) return;
+      const r = new R(); r.lang = S.lang === "en" ? "en-IN" : "hi-IN";
+      vm.style.background = "var(--acc)"; vm.style.color = "#fff";
+      r.onresult = (e) => {
+        const said = e.results[0][0].transcript.trim();
+        const vs = [...new Set(ITEMS.filter(mine).map((x) => (x.vendor || "").trim()).filter(Boolean))];
+        ven.value = vs.find((v) => kk(v) === kk(said) || kk(toEng(said)) === kk(v)) || said;
+      };
+      r.onend = () => { vm.style.background = "var(--card)"; vm.style.color = "var(--acc)"; };
+      try { r.start(); } catch (e) {}
+    };
+  }
+
+  /* ---- हिंदी नंबर: शब्द → अंक ("2 सौ 20" → 220, "पंद्रह सौ" → 1500) ---- */
+  const W = { "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "छः": 6, "छे": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10, "ग्यारह": 11, "बारह": 12, "तेरह": 13, "चौदह": 14,
+    "पंद्रह": 15, "पन्द्रह": 15, "सोलह": 16, "सत्रह": 17, "अठारह": 18, "उन्नीस": 19, "बीस": 20, "पच्चीस": 25, "तीस": 30, "पैंतीस": 35, "चालीस": 40, "पैंतालीस": 45, "पचास": 50,
+    "पचपन": 55, "साठ": 60, "पैंसठ": 65, "सत्तर": 70, "पचहत्तर": 75, "अस्सी": 80, "पचासी": 85, "नब्बे": 90, "पचानवे": 95, "डेढ़": 1.5, "ढाई": 2.5 };
+  const isN = (w) => /^\d+(\.\d+)?$/.test(w) || W[w] !== undefined;
+  const fixNums = (s) => {
+    const t = String(s).replace(/[०-९]/g, (d) => "०१२३४५६७८९".indexOf(d)).replace(/(\d)[,](\d{3})/g, "$1$2").split(/\s+/).filter(Boolean);
+    const out = [];
+    for (let i = 0; i < t.length; i++) {
+      if (!isN(t[i]) && t[i] !== "साढ़े") { out.push(t[i]); continue; }
+      let v = 0, cur = 0, half = 0, j = i, ok = false;
+      for (; j < t.length; j++) {
+        const x = t[j];
+        if (x === "साढ़े") { half = 0.5; continue; }
+        if (isN(x)) {
+          const n = /^\d/.test(x) ? parseFloat(x) : W[x];
+          if (cur) break;
+          if (v && (n >= (v % 1000 === 0 ? 1000 : 100) || (v % 1000 !== 0 && t[j + 1] === "सौ"))) break;
+          cur = n; ok = true; continue;
+        }
+        if (x === "सौ" && ok) { v += ((cur || 1) + half) * 100; cur = 0; half = 0; continue; }
+        if ((x === "हज़ार" || x === "हजार") && ok) { v += ((cur || 1) + half) * 1000; cur = 0; half = 0; continue; }
+        break;
+      }
+      if (!ok) { out.push(t[i]); continue; }
+      out.push(String(v + cur + half));
+      i = j - 1;
+    }
+    return out.join(" ");
+  };
+  window.__fixNums = fixNums;
+  /* फ़ोन से 5 अंदाज़े लेकर वो चुनना जिसमें नंबर सही बनें (सिर्फ़ बोलकर लिस्ट वाले माइक में) */
+  if (R) {
+    const proto = R.prototype;
+    const oldStart = proto.start;
+    proto.start = function () { if (this.interimResults) this.maxAlternatives = 5; return oldStart.apply(this, arguments); };
+    const d = Object.getOwnPropertyDescriptor(proto, "onresult") || Object.getOwnPropertyDescriptor(EventTarget.prototype, "onresult");
+    if (d && d.set) {
+      Object.defineProperty(proto, "onresult", {
+        configurable: true, get() { return d.get.call(this); },
+        set(fn) {
+          if (typeof fn !== "function") return d.set.call(this, fn);
+          const self = this;
+          d.set.call(this, function (e) {
+            if (!self.interimResults) return fn.call(this, e);
+            const res = [...e.results].map((r) => {
+              let best = r[0].transcript, sc = -1;
+              for (let k = 0; k < r.length; k++) {
+                const f = fixNums(r[k].transcript);
+                const s = (f.match(/\d+(\.\d+)?/g) || []).length * 3 - (f.match(/\d+(\.\d+)?/g) || []).filter((n) => n.length > 5).length * 5 - k * 0.1;
+                if (s > sc) { sc = s; best = f; }
+              }
+              return { isFinal: r.isFinal, length: 1, 0: { transcript: best, confidence: r[0].confidence } };
+            });
+            return fn.call(this, { results: res, resultIndex: e.resultIndex });
+          });
+        }
+      });
+    }
+  }
+
+  /* ---- पीपे / दर्जन का हिसाब + "पहले से है" ---- */
+  const unitOfWord = (w) => (/^(किलो|kg|kgs)$/i.test(w) ? "किलो" : /^(लीटर|ltr|l|litre|liter)$/i.test(w) ? "लीटर" : /^(ग्राम|g|gm|gms)$/i.test(w) ? "ग्राम" : /^(पीस|pcs|pc)$/i.test(w) ? "पीस" : /^(दर्जन|dozen|dz)$/i.test(w) ? "दर्जन" : /^(पैकेट|pkt)$/i.test(w) ? "पैकेट" : /^(डिब्बा|box)$/i.test(w) ? "डिब्बा" : /^(बोरी|bag)$/i.test(w) ? "बोरी" : null);
+  const calc = (r) => {
+    const f = r._f, buy = Number(f.buy.value) || 0, unit = f.unit.value;
+    const m = /^\s*([\d.]+)\s*([^\d\s]*)\s*$/.exec(fixNums(f.size.value || ""));
+    if (!m || !buy) return { buy, unit, note: "" };
+    const q = parseFloat(m[1]), qu = m[2] ? unitOfWord(m[2]) : unit;
+    if (!q) return { buy, unit, note: "" };
+    if (qu === "दर्जन" || (unit === "दर्जन" && !m[2])) {
+      const per = Math.round((buy / (q * 12)) * 100) / 100;
+      return { buy: per, unit: "पीस", note: "🧮 ₹" + buy + " ÷ " + q * 12 + T(" पीस", " pcs") + " = ₹" + per + " / " + T("पीस", "piece") };
+    }
+    if (q !== 1 && qu === unit) {
+      const per = Math.round((buy / q) * 100) / 100;
+      return { buy: per, unit, note: "🧮 ₹" + buy + " ÷ " + q + " = ₹" + per + " / " + unit };
+    }
+    return { buy, unit, note: "" };
+  };
+  const findEx = (r) => {
+    const g = r._f, n = kk(g.name.value), v = kk(ven ? ven.value : ""), z = kk(g.size.value);
+    if (!n) return null;
+    const mineI = ITEMS.filter(mine);
+    return mineI.find((x) => (kk(x.Item) === n || kk(nm(x)) === n || kk(x.alt) === n) && kk(x.vendor) === v && kk(x.size) === z) ||
+      mineI.find((x) => (kk(x.Item) === n || kk(nm(x)) === n || kk(x.alt) === n) && kk(x.vendor) === v) || null;
+  };
+  const refresh = () => {
+    if (!list || ov.style.display === "none") return;
+    [...list.children].forEach((r) => {
+      if (!r._f) return;
+      let b = r.querySelector(".vl-info");
+      if (!b) {
+        b = E("div", "vl-info", null, "grid-column:1/3;font-size:.85em;display:flex;flex-wrap:wrap;gap:6px;align-items:center");
+        r.append(b);
+        r._mode = "update";
+      }
+      const c = calc(r), ex = findEx(r);
+      r._ex = ex;
+      const key = c.note + "|" + (ex ? ex.id + r._mode : "");
+      if (b.dataset.k === key) return;
+      b.dataset.k = key;
+      b.innerHTML = "";
+      if (c.note) b.append(E("span", "", c.note, "color:var(--acc);font-weight:700"));
+      if (ex) {
+        b.append(E("span", "", "⚠️ " + T("पहले से है", "Already saved") + ": ₹" + (ex.buyPrice || 0) + " / ₹" + (ex.sellPrice || 0) + (ex.size ? " (" + ex.size + ")" : ""), "color:#e65100;font-weight:700"));
+        [["update", T("भाव बदलें", "Update")], ["new", T("नया जोड़ें", "Add new")], ["skip", T("छोड़ें", "Skip")]].forEach(([m, t]) => {
+          const p = E("button", "pill" + (r._mode === m ? " on" : ""), t, "padding:3px 10px;font-size:.9em");
+          p.onclick = () => { r._mode = m; b.dataset.k = ""; refresh(); };
+          b.append(p);
+        });
+      }
+    });
+  };
+  setInterval(refresh, 600);
+  ov.addEventListener("input", () => setTimeout(refresh, 50));
+  ov.addEventListener("change", () => setTimeout(refresh, 50));
+
+  /* ---- सेव: ऊपर वाले हिसाब और चुनाव के साथ ---- */
+  if (save && list) {
+    save.addEventListener("click", async (e) => {
+      e.stopImmediatePropagation(); e.preventDefault();
+      if (mic && mic.dataset.on) mic.click();
+      refresh();
+      const rows = [...list.children].filter((r) => r._f && !r._empty()).reverse();
+      const bad = rows.filter((r) => !r._f.name.value.trim()).length;
+      if (bad) return alert(T(bad + " लाइन में नाम नहीं है, भरें या ✖ से हटाएँ", bad + " rows have no name"));
+      const v = ven ? ven.value.trim() : "";
+      save.disabled = true; save.textContent = "⏳ " + T("सेव हो रहा है...", "Saving...");
+      let added = 0, upd = 0, skip = 0;
+      for (const r of rows) {
+        const g = r._get(), c = calc(r), ex = r._ex || findEx(r);
+        const buy = c.buy, unit = c.unit;
+        if (ex && r._mode === "skip") { skip++; continue; }
+        try {
+          if (ex && r._mode !== "new") {
+            if ((Number(ex.buyPrice) || 0) !== buy || (Number(ex.sellPrice) || 0) !== g.sell) {
+              await updateDoc(doc(db, "items", ex.id), { buyPrice: buy, sellPrice: g.sell });
+              addDoc(collection(db, "history"), { Item: ex.Item, vendor: ex.vendor || "", unit: ex.unit || unit, size: ex.size || "", shop: S.shop,
+                oldBuy: Number(ex.buyPrice) || 0, newBuy: buy, oldSell: Number(ex.sellPrice) || 0, newSell: g.sell, t: Date.now() }).catch(() => {});
+              upd++;
+            } else skip++;
+          } else {
+            const data = { Item: g.name, vendor: v, size: g.size, unit, buyPrice: buy, sellPrice: g.sell, shop: S.shop, t: Date.now() };
+            try { data.alt = /[\u0900-\u097F]/.test(g.name) ? toEng(g.name) : await toHindi(g.name); } catch (er) {}
+            await addDoc(collection(db, "items"), data); added++;
+          }
+        } catch (er) {}
+      }
+      save.disabled = false;
+      [...list.children].forEach((r) => { const x = r.querySelector(".vl-x"); if (x) x.click(); });
+      alert("✔️ " + T(added + " नए जुड़े, " + upd + " के भाव बदले" + (skip ? ", " + skip + " छोड़े" : ""), added + " added, " + upd + " updated" + (skip ? ", " + skip + " skipped" : "")));
+      ov.style.display = "none";
+      go("pList");
+    }, true);
+  }
+})();
