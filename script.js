@@ -2912,4 +2912,152 @@ $("pSet").querySelectorAll("button").forEach((b) => {
   };
   render();
 })();
+/* ===== नया जोड़ें पेज: ← पट्टी, बड़ा फ़ोटो डिब्बा, आधे-आधे डिब्बे, विवरण, बिल बटन हटाना ===== */
+(function () {
+  const T = (h, e) => (S.lang === "en" ? e : h);
 
+  /* ---- ऊपर पट्टी: ← और पेज का नाम ---- */
+  const back = $("backAdd"), title = $("addTitle");
+  const bar = E("div", "", null, "position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:var(--bg,#fff);padding:8px 4px;margin:-4px 0 8px");
+  const arrow = E("button", "", "←", "width:46px;height:46px;border:0;border-radius:50%;background:#8882;color:var(--tx,#222);font-size:26px;line-height:1;flex:none");
+  const head = E("div", "", "", "font-size:21px;font-weight:800");
+  bar.append(arrow, head);
+  back.parentNode.insertBefore(bar, back);
+  back.style.display = "none";
+  arrow.onclick = () => back.click();
+  title.style.display = "none";
+  const sync = () => { head.textContent = title.textContent; };
+  new MutationObserver(sync).observe(title, { childList: true, characterData: true, subtree: true });
+  sync();
+  setInterval(sync, 1500);
+
+  /* ---- पुरानी फ़ोटो वाली लाइन छिपाकर उसके बटन यहीं से चलाना ---- */
+  const cam = [...document.querySelectorAll("#pAdd button")].find((b) => /^📷 (कैमरा|Camera)$/.test(b.textContent));
+  if (!cam) return;
+  const gal = [...document.querySelectorAll("#pAdd button")].find((b) => /^🖼️ (गैलरी|Gallery)$/.test(b.textContent));
+  const row = cam.closest(".row");
+  const wrap = row.parentNode;
+  const pv = wrap.querySelector("img");
+  const del = [...wrap.querySelectorAll("button")].find((b) => b.textContent === "✖");
+  const okMsg = [...wrap.children].find((d) => d.tagName === "DIV" && d !== row && !d.querySelector("button") && d.style.color);
+  wrap.style.display = "none";
+
+  /* ---- बड़ा फ़ोटो डिब्बा ---- */
+  const box = E("div", "", null, "position:relative;height:170px;border-radius:16px;overflow:hidden;margin:0 0 14px;cursor:pointer;background:linear-gradient(135deg,var(--acc,#e65100),#222c);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px");
+  const icon = E("div", "", "📷", "width:84px;height:84px;border:3px solid #fffa;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:40px");
+  const hint = E("div", "", T("सामान की फ़ोटो (मर्ज़ी से)", "Item photo (optional)"), "color:#fff;font-weight:700;text-shadow:0 1px 3px #0008");
+  const big = E("img", "", null, "display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover");
+  const tag = E("div", "", "✏️ " + T("बदलें", "Change"), "display:none;position:absolute;right:10px;bottom:10px;background:#000a;color:#fff;padding:6px 12px;border-radius:20px;font-weight:700");
+  const msg = E("div", "", "", "color:#2e7d32;font-weight:700;margin:-8px 0 12px;text-align:center");
+  box.append(icon, hint, big, tag);
+  title.after(box, msg);
+
+  const paint = () => {
+    const has = pv.style.display !== "none" && pv.src && pv.src.startsWith("data:");
+    big.src = has ? pv.src : "";
+    big.style.display = tag.style.display = has ? "block" : "none";
+    icon.style.display = hint.style.display = has ? "none" : "flex";
+    if (!has) hint.style.display = "block";
+    msg.textContent = okMsg ? okMsg.textContent : "";
+  };
+  new MutationObserver(paint).observe(pv, { attributes: true, attributeFilter: ["style", "src"] });
+  if (okMsg) new MutationObserver(paint).observe(okMsg, { childList: true, characterData: true, subtree: true });
+  paint();
+
+  /* ---- बिल वाले बटन और गिनती हटाना ---- */
+  [...document.querySelectorAll("#pAdd button")].filter((b) => /कैमरे से भरें|गैलरी से भरें|Fill from camera|Fill from gallery/.test(b.textContent)).forEach((b) => (b.style.display = "none"));
+  [...document.querySelectorAll("#pAdd .mut")].filter((d) => d.textContent.includes("🔢")).forEach((d) => (d.style.display = "none"));
+
+  /* ---- साइज़-यूनिट और ख़रीद-बेच: आधे-आधे, एक लाइन में ---- */
+  const labelOf = (el) => { let p = el.previousElementSibling; while (p && p.tagName !== "LABEL") p = p.previousElementSibling; return p; };
+  const pair = (a, b, la, lb) => {
+    const A = a.closest(".row") || a, B = b.closest(".row") || b;
+    const LA = labelOf(A), LB = labelOf(B);
+    const grid = E("div", "", null, "display:grid;grid-template-columns:1fr 1fr;gap:10px");
+    const c1 = E("div", "", null, "min-width:0"), c2 = E("div", "", null, "min-width:0");
+    A.before(grid);
+    if (LA) { LA.textContent = la; c1.append(LA); }
+    c1.append(A);
+    if (LB) { LB.textContent = lb; c2.append(LB); }
+    c2.append(B);
+    grid.append(c1, c2);
+    [A, B].forEach((r) => {
+      r.style.gap = "6px";
+      const inp = r.querySelector("input,select") || r;
+      inp.style.minWidth = "0";
+      const mic = r.querySelector("button");
+      if (mic) { mic.style.width = mic.style.height = "42px"; mic.style.minWidth = "42px"; mic.style.flex = "none"; }
+    });
+  };
+  pair($("fSize"), $("fUnit"), T("साइज़ / वज़न", "Size / weight"), T("यूनिट", "Unit"));
+  $("fSize").placeholder = T("जैसे 1 किलो", "e.g. 1 kg");
+  $("fUnit").style.width = "100%";
+  pair($("fBuy"), $("fSell"), T("ख़रीद भाव", "Buy price"), T("बेच भाव", "Sell price"));
+  $("fBuy").placeholder = $("fSell").placeholder = "₹";
+
+  /* ---- विवरण ---- */
+  const dl = E("label", "", T("विवरण (मर्ज़ी से)", "Description (optional)"));
+  const desc = E("textarea", "", null, "width:100%;min-height:80px;box-sizing:border-box;border-radius:12px;padding:10px;font:inherit;border:1px solid #8885;background:var(--card,#fff);color:inherit;resize:vertical");
+  desc.id = "fDesc";
+  desc.placeholder = T("सामान के बारे में कुछ भी लिखें", "Write anything about this item");
+  $("saveItem").before(dl, desc);
+  $("saveItem").style.marginTop = "14px";
+  let lastK = "", orig = "";
+  const load = () => {
+    const eid = (typeof editId !== "undefined" && editId) || "";
+    const k = eid + "|" + title.textContent;
+    if (k === lastK) return;
+    lastK = k;
+    const x = eid ? ITEMS.find((i) => i.id === eid) : null;
+    orig = desc.value = x && x.desc ? x.desc : "";
+  };
+  new MutationObserver(load).observe(title, { childList: true, characterData: true, subtree: true });
+  document.querySelector('nav button[data-p="pAdd"]').addEventListener("click", () => setTimeout(load, 0));
+  load();
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const kk = (s) => String(s || "").trim().toLowerCase();
+  $("saveItem").addEventListener("click", () => {
+    const want = desc.value.trim(), n = kk($("fName").value), v = kk($("fVen").value), z = kk($("fSize").value), eid = (typeof editId !== "undefined" && editId) || null;
+    const same = want === orig.trim();
+    if (n) (async () => { for (let i = 0; i < 40; i++) { await sleep(250); if ($("fName").value === "") { desc.value = ""; orig = ""; lastK = ""; return; } } })();
+    if (!n || same) return;
+    const t0 = Date.now();
+    (async () => {
+      await sleep(1200);
+      for (let i = 0; i < 40; i++) {
+        const x = eid ? ITEMS.find((it) => it.id === eid) : (ITEMS.filter(mine).find((it) => (kk(it.Item) === n || kk(nm(it)) === n) && kk(it.vendor) === v && kk(it.size) === z) ||
+          ITEMS.filter(mine).filter((it) => (it.t || 0) >= t0 - 1000).sort((a, b) => (b.t || 0) - (a.t || 0))[0]);
+        if (x) { if ((x.desc || "") !== want) await updateDoc(doc(db, "items", x.id), { desc: want }).catch(() => {}); return; }
+        await sleep(500);
+      }
+    })();
+  }, true);
+  const oldSheet = window.openSheet;
+  window.openSheet = (x) => {
+    oldSheet(x);
+    if (x.desc) {
+      const d = E("div", "", "📝 " + x.desc, "white-space:pre-wrap;background:#8881;border-radius:12px;padding:10px 12px;margin:8px 0");
+      const tags = $("sheetBox").querySelector(".tag");
+      if (tags && tags.parentNode) tags.parentNode.after(d); else $("sheetBox").append(d);
+    }
+  };
+
+  /* ---- चुनने वाली खिड़की ---- */
+  const ov = E("div", "", null, "display:none;position:fixed;inset:0;z-index:99;background:#0007;align-items:center;justify-content:center;padding:20px");
+  const card = E("div", "", null, "background:var(--card,#fff);color:var(--tx,#222);border-radius:18px;padding:22px;width:100%;max-width:420px;box-shadow:0 8px 30px #0006");
+  const opt = (txt, fn, color) => { const b = E("button", "", txt, "display:block;width:100%;text-align:left;background:none;border:0;padding:16px 6px;font-size:19px;color:" + (color || "inherit")); b.onclick = () => { ov.style.display = "none"; fn(); }; return b; };
+  const bRemove = opt("🗑️ " + T("फ़ोटो हटाएँ", "Remove photo"), () => del && del.click(), "#c62828");
+  card.append(
+    E("div", "", T("फ़ोटो लगाएँ", "Add photo"), "font-size:22px;font-weight:800;margin-bottom:6px"),
+    opt("📷 " + T("फ़ोटो खींचें", "Take photo"), () => cam.click()),
+    opt("🖼️ " + T("गैलरी से चुनें", "Choose from gallery"), () => gal && gal.click()),
+    bRemove,
+    opt(T("रद्द करें", "Cancel"), () => {}, "var(--acc,#e65100)")
+  );
+  card.lastChild.style.textAlign = "right";
+  card.lastChild.style.fontWeight = "800";
+  ov.append(card);
+  document.body.append(ov);
+  ov.onclick = (e) => { if (e.target === ov) ov.style.display = "none"; };
+  box.onclick = () => { bRemove.style.display = big.style.display === "block" ? "block" : "none"; ov.style.display = "flex"; };
+})();
