@@ -2811,4 +2811,105 @@ $("pSet").querySelectorAll("button").forEach((b) => {
     throw new Error("x");
   };
 })();
+/* ===== भेजने का पक्का तरीका + पढ़ने का प्रतिशत + फ़ोटो का ✖ ===== */
+(function () {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+  const pill = [...document.querySelectorAll("body > button")].find((b) => b.style.position === "fixed");
+  const say = (t) => { if (pill) { pill.style.display = "block"; pill.style.background = "#555"; pill.textContent = t; } };
+
+  /* ---- Google को भेजना: XMLHttpRequest से (पुराना तरीका फ़ोन पर फ़ेल हो रहा था) ---- */
+  let fails = 0;
+  const ifr = [...document.querySelectorAll("body > iframe")].find((f) => f.style.display === "none");
+  const xfetch = (url, opt) => new Promise((ok, bad) => {
+    const x = new ifr.contentWindow.XMLHttpRequest();
+    x.open(opt.method || "GET", url);
+    Object.entries(opt.headers || {}).forEach(([k, v]) => x.setRequestHeader(k, v));
+    x.timeout = 180000;
+    const avg = Number(localStorage.getItem("rlAvg") || 25);
+    const t0 = Date.now();
+    let up = 0;
+    x.upload.onprogress = (e) => { if (e.lengthComputable) { up = Math.round((e.loaded / e.total) * 100); if (up < 100) say("⬆️ " + T("फ़ोटो भेज रहे हैं ", "Sending photo ") + up + "%"); } };
+    const tick = setInterval(() => {
+      if (up > 0 && up < 100) return;
+      const s = Math.round((Date.now() - t0) / 1000);
+      const p = Math.min(95, Math.round((s / avg) * 90));
+      say("🤖 " + T("AI बिल पढ़ रहा है ", "AI reading bill ") + p + "% • " + s + T(" सेकंड", "s"));
+    }, 1000);
+    const done = () => { if (tick) clearInterval(tick); };
+    x.onload = () => {
+      done(); fails = 0;
+      const s = (Date.now() - t0) / 1000;
+      if (x.status === 200 && s > 2) localStorage.setItem("rlAvg", String(Math.round((avg * 2 + s) / 3)));
+      ok(new Response(x.responseText, { status: x.status, headers: { "Content-Type": "application/json" } }));
+    };
+    const err = (why) => () => {
+      done(); fails++;
+      if (fails >= 3) { fails = 0; alert(T("Google तक नहीं पहुँच पा रहे (" + why + ")। नेट चालू है? Wi-Fi/डेटा बदलकर देखें।", "Cannot reach Google (" + why + "). Is internet on? Try switching Wi-Fi/data.")); }
+      bad(new Error(why));
+    };
+    x.onerror = err("network");
+    x.ontimeout = err("timeout");
+    x.send(opt.body);
+  });
+  if (ifr && ifr.contentWindow) ifr.contentWindow.fetch = xfetch;
+
+  /* ---- सामान की फ़ोटो: ✖ फ़ोटो के कोने पर ---- */
+  const cam = [...document.querySelectorAll("#pAdd button")].find((b) => /^📷 (कैमरा|Camera)$/.test(b.textContent));
+  if (cam) {
+    const row = cam.parentNode;
+    const pv = row.querySelector("img");
+    const bx = [...row.querySelectorAll("button")].find((b) => b.textContent === "✖");
+    if (pv && bx) {
+      const hold = E("span", "", null, "position:relative;flex:none;display:inline-block");
+      row.insertBefore(hold, pv);
+      hold.append(pv, bx);
+      bx.className = "";
+      bx.style.cssText = "position:absolute;top:-8px;right:-8px;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:#c62828;color:#fff;font-size:14px;padding:0;line-height:26px;box-shadow:0 1px 4px #0006";
+      const fix = () => { bx.style.display = pv.style.display === "none" ? "none" : "block"; hold.style.display = pv.style.display === "none" ? "none" : "inline-block"; };
+      new MutationObserver(fix).observe(pv, { attributes: true, attributeFilter: ["style", "src"] });
+      fix();
+      row.querySelectorAll("button").forEach((b) => { if (b !== bx) b.style.minWidth = "0"; });
+    }
+  }
+})();
+/* ===== मार्जिन: बेच भाव पर (पुराना ख़रीद वाला % हटाकर) ===== */
+(function () {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+  const fmt = (n) => (Math.round(n * 100) / 100).toString();
+  const text = (x) => {
+    const b = Number(x.buyPrice) || 0, s = Number(x.sellPrice) || 0, p = s - b;
+    if (!s) return { cls: "mut", t: T("मार्जिन: बेच भाव नहीं डाला", "Margin: no sell price") };
+    const m = ((p / s) * 100).toFixed(1);
+    return p >= 0
+      ? { cls: "pro", t: T("मार्जिन ", "Margin ") + m + "% • ₹" + fmt(p) }
+      : { cls: "loss", t: T("घाटा ", "Loss ") + Math.abs(m) + "% • ₹" + fmt(-p) };
+  };
+  const set = (el, x) => { const r = text(x); el.className = r.cls; el.textContent = r.t; el.style.fontWeight = "600"; };
+  const key = (n, v, z) => [n, v, z].map((s) => String(s || "").trim().toLowerCase()).join("|");
+
+  const oldR = render;
+  render = function () {
+    oldR();
+    if (!S.showPct) return;
+    const map = new Map();
+    ITEMS.filter(mine).forEach((x) => { const k = key(nm(x), x.vendor || "—", x.size); if (!map.has(k)) map.set(k, x); });
+    $("list").querySelectorAll(".card").forEach((c) => {
+      const el = c.querySelector(".pro, .loss");
+      const n = c.querySelector(".nm");
+      if (!el || !n) return;
+      const tags = [...c.querySelectorAll(".tag")];
+      const ven = tags.find((t) => !t.classList.contains("size"));
+      const sz = c.querySelector(".tag.size");
+      const x = map.get(key(n.childNodes[0] ? n.childNodes[0].textContent : "", ven ? ven.textContent : "—", sz ? sz.textContent : ""));
+      if (x) set(el, x);
+    });
+  };
+  const oldS = window.openSheet;
+  window.openSheet = (x) => {
+    oldS(x);
+    const el = $("sheetBox").querySelector(".pro, .loss");
+    if (el && S.showPct) set(el, x);
+  };
+  render();
+})();
 
