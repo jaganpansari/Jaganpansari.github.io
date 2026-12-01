@@ -3061,3 +3061,283 @@ $("pSet").querySelectorAll("button").forEach((b) => {
   ov.onclick = (e) => { if (e.target === ov) ov.style.display = "none"; };
   box.onclick = () => { bRemove.style.display = big.style.display === "block" ? "block" : "none"; ov.style.display = "flex"; };
 })();
+/* ===== बोलकर लिस्ट (चमकने वाले डिब्बे) + डार्क मोड में साफ़ रंग ===== */
+(function () {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+
+  /* ---- डार्क मोड: धुंधली चीज़ें चमकीली ---- */
+  const st = document.createElement("style");
+  st.textContent =
+    ".dark{--mut:#c9c9c9}.dark .pro{color:#5fe07f!important}.dark .loss{color:#ff6b6b!important}" +
+    ".dark .card .mut,.dark .nm .mut{color:#cfcfcf}.dark .tag{filter:brightness(1.45) saturate(1.15)}.dark .tag.size{filter:none;background:#ffffff26;color:#f1f1f1}" +
+    ".vl-row{display:grid;grid-template-columns:1fr 52px;gap:4px 6px;padding:8px;border-radius:12px;background:#8881;margin-bottom:6px}" +
+    ".vl-row input,.vl-row select{min-width:0;width:100%;box-sizing:border-box;padding:7px 8px;border-radius:9px;border:1px solid #8885;background:var(--card);color:var(--tx);font:inherit;font-size:.95em}" +
+    ".vl-g{display:grid;grid-template-columns:1.2fr .9fr 1fr 1fr;gap:6px;grid-column:1/3}" +
+    ".vl-x{border:0;background:none;color:#c62828;font-size:18px}" +
+    ".vl-on{border:2.5px solid var(--acc)!important;box-shadow:0 0 0 3px #ff980055,0 0 12px var(--acc);animation:vlg .9s infinite alternate}" +
+    "@keyframes vlg{to{box-shadow:0 0 0 1px #ff980033,0 0 4px var(--acc)}}.vl-cur{background:#ff98001f;outline:1.5px dashed var(--acc)}";
+  document.head.append(st);
+
+  /* ---- बोली को समझना ---- */
+  const W = { "शून्य": 0, "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "छः": 6, "छे": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10,
+    "ग्यारह": 11, "बारह": 12, "तेरह": 13, "चौदह": 14, "पंद्रह": 15, "सोलह": 16, "सत्रह": 17, "अठारह": 18, "उन्नीस": 19, "बीस": 20,
+    "इक्कीस": 21, "बाईस": 22, "तेईस": 23, "चौबीस": 24, "पच्चीस": 25, "छब्बीस": 26, "सत्ताईस": 27, "अट्ठाईस": 28, "उनतीस": 29, "तीस": 30,
+    "इकतीस": 31, "बत्तीस": 32, "तैंतीस": 33, "चौंतीस": 34, "पैंतीस": 35, "छत्तीस": 36, "सैंतीस": 37, "अड़तीस": 38, "उनतालीस": 39, "चालीस": 40,
+    "इकतालीस": 41, "बयालीस": 42, "तैंतालीस": 43, "चवालीस": 44, "पैंतालीस": 45, "छियालीस": 46, "सैंतालीस": 47, "अड़तालीस": 48, "उनचास": 49, "पचास": 50,
+    "इक्यावन": 51, "बावन": 52, "तिरेपन": 53, "चौवन": 54, "पचपन": 55, "छप्पन": 56, "सत्तावन": 57, "अट्ठावन": 58, "उनसठ": 59, "साठ": 60,
+    "इकसठ": 61, "बासठ": 62, "तिरसठ": 63, "चौंसठ": 64, "पैंसठ": 65, "छियासठ": 66, "सड़सठ": 67, "अड़सठ": 68, "उनहत्तर": 69, "सत्तर": 70,
+    "इकहत्तर": 71, "बहत्तर": 72, "तिहत्तर": 73, "चौहत्तर": 74, "पचहत्तर": 75, "छिहत्तर": 76, "सतहत्तर": 77, "अठहत्तर": 78, "उन्यासी": 79, "अस्सी": 80,
+    "इक्यासी": 81, "बयासी": 82, "तिरासी": 83, "चौरासी": 84, "पचासी": 85, "छियासी": 86, "सत्तासी": 87, "अट्ठासी": 88, "नवासी": 89, "नब्बे": 90,
+    "इक्यानवे": 91, "बानवे": 92, "तिरानवे": 93, "चौरानवे": 94, "पचानवे": 95, "छियानवे": 96, "सत्तानवे": 97, "अट्ठानवे": 98, "निन्यानवे": 99,
+    "डेढ़": 1.5, "ढाई": 2.5, "आधा": 0.5 };
+  const UW = [[/^(किलो|किलोग्राम|kg|kgs|kilo)$/i, "किलो"], [/^(ग्राम|gm|gms|gram|grams|g)$/i, "ग्राम"], [/^(लीटर|litre|liter|ltr|l)$/i, "लीटर"],
+    [/^(मिली|ml)$/i, "मिली"], [/^(पीस|piece|pieces|pcs|pc|नग)$/i, "पीस"], [/^(पैकेट|packet|pkt|पैकिट)$/i, "पैकेट"], [/^(दर्जन|dozen|dz)$/i, "दर्जन"],
+    [/^(डिब्बा|डिब्बे|box)$/i, "डिब्बा"], [/^(बोरी|bag|bori)$/i, "बोरी"]];
+  const unitWord = (w) => { for (const [re, u] of UW) if (re.test(w)) return u; return null; };
+  const DEV = "०१२३४५६७८९";
+  const toks = (s) => String(s).replace(/[०-९]/g, (d) => DEV.indexOf(d)).replace(/₹|\brs\.?(?=\s*\d)/gi, " ").replace(/(\d)\s*(रुपये|रुपए|रुपया)/gi, "$1").replace(/[,।|]/g, " ")
+    .replace(/(\d)([^\d\s.])/g, "$1 $2").replace(/([^\d\s.])(\d)/g, "$1 $2").split(/\s+/).filter(Boolean);
+  /* शब्दों वाले अंक जोड़ना: "एक सौ बीस" → 120, "साढ़े तीन" → 3.5 */
+  const nums = (t) => {
+    const out = [];
+    for (let i = 0; i < t.length; i++) {
+      let w = t[i];
+      if (/^\d+(\.\d+)?$/.test(w) || W[w] !== undefined || w === "साढ़े" || w === "सवा" || w === "पौने") {
+        let v = 0, cur = 0, used = false, half = 0, j = i;
+        for (; j < t.length; j++) {
+          const x = t[j];
+          if (x === "साढ़े") { half = 0.5; continue; }
+          if (x === "सवा") { half = 0.25; continue; }
+          if (x === "पौने") { half = -0.25; continue; }
+          if (/^\d+(\.\d+)?$/.test(x)) { if (used) break; cur = parseFloat(x); used = true; continue; }
+          if (W[x] !== undefined) { if (used && cur && cur < 100) break; if (v && !cur && t[j + 1] === "सौ") break; cur += W[x]; used = true; continue; }
+          if (x === "सौ") { cur = ((cur || 1) + half) * 100; half = 0; v += cur; cur = 0; used = true; continue; }
+          if (x === "हज़ार" || x === "हजार") { cur = ((cur || 1) + half) * 1000; half = 0; v += cur; cur = 0; used = true; continue; }
+          break;
+        }
+        if (used) { out.push({ n: v + cur + half, at: i, end: j }); i = j - 1; continue; }
+      }
+      out.push({ w, at: i });
+    }
+    return out;
+  };
+  const parse = (s, defUnit) => {
+    const p = nums(toks(s));
+    const name = [], prices = [];
+    let size = "", unit = "", sellNext = false;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i];
+      if (a.w !== undefined) {
+        if (/^(बेच|बेचना|सेल|sell)$/i.test(a.w)) { sellNext = true; continue; }
+        if (/^(खरीद|ख़रीद|बाय|buy|भाव|का|की|के|में|रुपये|रुपए)$/i.test(a.w)) continue;
+        const u = /^[gl]$/i.test(a.w) ? null : unitWord(a.w);
+        if (u && !prices.length && !name.length) continue;
+        if (u) { unit = unit || u; continue; }
+        if (!prices.length && !size) name.push(a.w);
+        continue;
+      }
+      const nx = p[i + 1];
+      const u = nx && nx.w !== undefined ? unitWord(nx.w) : null;
+      const more = p.slice(i + 2).some((q) => q.n !== undefined);
+      if (u && /^(पीस|दर्जन|पैकेट|डिब्बा|बोरी)$/.test(u) && prices.length === 1 && !more) { prices.push({ n: a.n, sell: false }); unit = unit || u; i++; continue; }
+      if (u) { size = a.n + " " + u; if (u !== "मिली" && u !== "ग्राम") unit = unit || u; else unit = unit || "पैकेट"; i++; continue; }
+      prices.push({ n: a.n, sell: sellNext }); sellNext = false;
+    }
+    let buy = "", sell = "";
+    const s1 = prices.find((x) => x.sell);
+    const rest = prices.filter((x) => !x.sell);
+    if (s1) sell = s1.n;
+    if (rest[0]) buy = rest[0].n;
+    if (!sell && rest[1]) sell = rest[1].n;
+    if (!size && rest[2]) size = String(rest[2].n);
+    return { name: name.join(" "), buy, sell, size, unit: unit || defUnit };
+  };
+  window.__vlParse = parse;
+
+  /* ---- खिड़की ---- */
+  const ov = E("div", "", null, "display:none;position:fixed;inset:0;z-index:98;background:var(--bg);color:var(--tx);overflow:auto;padding:10px 12px 90px");
+  const top = E("div", "", null, "display:flex;align-items:center;gap:8px;position:sticky;top:-10px;background:var(--bg);padding:8px 0;z-index:2");
+  const close = E("button", "", "←", "width:42px;height:42px;border:0;border-radius:50%;background:#8882;color:var(--tx);font-size:22px;flex:none");
+  const ttl = E("div", "", "🎤 " + T("बोलकर लिस्ट", "Voice list"), "font-weight:800;font-size:19px;flex:1");
+  const cnt = E("div", "mut", "", "font-weight:700");
+  top.append(close, ttl, cnt);
+  const venRow = E("div", "", null, "display:grid;grid-template-columns:1fr 110px;gap:8px;margin:6px 0");
+  const ven = E("input", "", null, "min-width:0;padding:10px;border-radius:10px;border:1px solid #8885;background:var(--card);color:var(--tx);font:inherit");
+  ven.placeholder = "🏪 " + T("होलसेलर का नाम (सबके लिए)", "Wholesaler (for all)");
+  const du = E("select", "", null, "padding:10px;border-radius:10px;border:1px solid #8885;background:var(--card);color:var(--tx);font:inherit");
+  UNITS.forEach((u) => du.append(E("option", "", u)));
+  venRow.append(ven, du);
+  const help = E("div", "mut", T("माइक दबाकर बोलें: नाम, ख़रीद, बेच, मात्रा — जैसे \"चावल 60 70 1 किलो\"", "Tap mic and say: name, buy, sell, qty — e.g. \"rice 60 70 1 kilo\""), "margin:4px 2px 8px");
+  const mic = E("button", "", "🎤", "display:block;margin:6px auto 4px;width:74px;height:74px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:32px;box-shadow:0 4px 14px #0004");
+  const heard = E("div", "mut", "", "text-align:center;min-height:20px;margin-bottom:6px");
+  const typeRow = E("div", "", null, "display:grid;grid-template-columns:1fr 46px;gap:6px;margin-bottom:10px");
+  const typ = E("input", "", null, "min-width:0;padding:10px;border-radius:10px;border:1px solid #8885;background:var(--card);color:var(--tx);font:inherit");
+  typ.placeholder = "✍️ " + T("या यहाँ लिखें, फिर ➕", "or type here, then ➕");
+  const addB = E("button", "", "➕", "border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:18px");
+  typeRow.append(typ, addB);
+  const nextB = E("button", "", "⏭️ " + T("अगला सामान", "Next item"), "display:block;margin:0 auto 10px;border:1.5px solid #9996;background:var(--card);color:var(--tx);border-radius:20px;padding:7px 16px;font-weight:700");
+  const heads = E("div", "vl-g mut", null, "padding:0 8px;font-weight:700;font-size:.8em;margin-bottom:2px");
+  [T("ख़रीद", "Buy"), T("बेच", "Sell"), T("मात्रा", "Qty"), T("यूनिट", "Unit")].forEach((h) => heads.append(E("div", "", h)));
+  const list = E("div");
+  const save = E("button", "btn", "", "position:fixed;left:12px;right:12px;bottom:12px;width:auto;z-index:3");
+  ov.append(top, venRow, help, mic, heard, typeRow, nextB, heads, list, save);
+  nextB.onclick = () => newDraft();
+  document.body.append(ov);
+
+  const inp = (v, ph, w) => { const i = E("input"); i.value = v == null ? "" : v; i.placeholder = ph; if (w) i.inputMode = "decimal"; return i; };
+  const paint = () => {
+    const n = [...list.children].filter((r) => !r._empty || !r._empty()).length;
+    cnt.textContent = n ? n + T(" सामान", " items") : "";
+    save.textContent = "✔️ " + T("सब सेव करें", "Save all") + " (" + n + ")";
+    save.style.display = n ? "block" : "none";
+  };
+  const ORDER = ["name", "buy", "sell", "size"];
+  const HINT = { name: T("सामान का नाम बोलें", "Say item name"), buy: T("ख़रीद भाव बोलें", "Say buy price"), sell: T("बेच भाव बोलें", "Say sell price"), size: T("मात्रा बोलें (या \"अगला\")", "Say quantity (or \"next\")") };
+  let cur = null, field = "name";
+  const glow = () => {
+    list.querySelectorAll(".vl-on").forEach((e) => e.classList.remove("vl-on"));
+    list.querySelectorAll(".vl-cur").forEach((e) => e.classList.remove("vl-cur"));
+    if (!cur) return;
+    cur.classList.add("vl-cur");
+    cur._f[field].classList.add("vl-on");
+    help.textContent = "👉 " + HINT[field];
+  };
+  const addRow = (r) => {
+    const row = E("div", "vl-row");
+    const nmI = inp(r.name, T("नाम", "Name"));
+    const x = E("button", "vl-x", "✖");
+    const g = E("div", "vl-g");
+    const sz = inp(r.size, T("मात्रा", "Qty"));
+    const un = E("select");
+    UNITS.forEach((u) => un.append(E("option", "", u)));
+    un.value = UNITS.includes(r.unit) ? r.unit : du.value;
+    const by = inp(r.buy, T("ख़रीद", "Buy"), 1), sl = inp(r.sell, T("बेच", "Sell"), 1);
+    g.append(by, sl, sz, un);
+    row.append(nmI, x, g);
+    row._f = { name: nmI, buy: by, sell: sl, size: sz, unit: un };
+    row._get = () => ({ name: nmI.value.trim(), size: sz.value.trim(), unit: un.value, buy: Number(by.value) || 0, sell: Number(sl.value) || 0 });
+    row._empty = () => !nmI.value.trim() && !by.value && !sl.value && !sz.value;
+    ORDER.forEach((k) => row._f[k].addEventListener("focus", () => { cur = row; field = k; glow(); }));
+    x.onclick = () => { if (row === cur) cur = null; row.remove(); if (!cur) newDraft(); paint(); };
+    list.prepend(row);
+    paint();
+    return row;
+  };
+  const newDraft = () => {
+    if (cur && cur._empty()) { field = "name"; glow(); return; }
+    cur = addRow({ name: "", buy: "", sell: "", size: "", unit: du.value });
+    field = "name";
+    glow();
+  };
+  const next = () => {
+    const i = ORDER.indexOf(field);
+    if (i < ORDER.length - 1) { field = ORDER[i + 1]; glow(); }
+    else newDraft();
+  };
+  const firstNums = (t) => nums(toks(t)).filter((q) => q.n !== undefined).map((q) => q.n);
+  const take1 = (t) => {
+    if (!cur) newDraft();
+    const f = cur._f;
+    if (/^(अगला|अगले|next|आगे|छोड़ो|skip)$/i.test(t)) { if (field === "name" && !f.name.value) return; field === "size" || field === "name" ? newDraft() : next(); return; }
+    if (field === "name") {
+      const p = parse(t, du.value);
+      if (p.name && p.buy !== "") {
+        f.name.value = p.name; f.buy.value = p.buy; f.sell.value = p.sell; f.size.value = p.size; f.unit.value = UNITS.includes(p.unit) ? p.unit : du.value;
+        if (p.sell === "") { field = "sell"; glow(); } else newDraft();
+        return;
+      }
+      f.name.value = p.name || t;
+      next();
+      return;
+    }
+    if (field === "buy" || field === "sell") {
+      const n = firstNums(t);
+      if (!n.length) { heard.textContent = "❓ " + T("भाव समझ नहीं आया: ", "Price not understood: ") + t; return; }
+      if (/बेच|सेल|sell/i.test(t)) field = "sell";
+      else if (/ख़रीद|खरीद|बाय|buy/i.test(t)) field = "buy";
+      f[field].value = n[0];
+      if (field === "buy" && n[1] !== undefined) { f.sell.value = n[1]; field = "sell"; }
+      next();
+      return;
+    }
+    if (field === "size") {
+      const p = parse("x " + t, du.value);
+      const n = firstNums(t);
+      f.size.value = p.size || (n.length ? String(n[0]) : t);
+      if (UNITS.includes(p.unit) && p.unit !== du.value) f.unit.value = p.unit;
+      newDraft();
+    }
+  };
+  const take = (text) => {
+    const t = String(text || "").trim();
+    if (!t) return;
+    heard.textContent = "🗣️ " + t;
+    t.split(/\s*[;]\s*/).filter(Boolean).forEach(take1);
+    paint();
+  };
+  addB.onclick = () => { take(typ.value); typ.value = ""; typ.focus(); };
+  typ.onkeydown = (e) => { if (e.key === "Enter") addB.onclick(); };
+
+  /* माइक: एक बार दबाएँ, बोलते जाएँ; फिर दबाकर बंद */
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, on = false;
+  const stop = () => { on = false; mic.style.animation = ""; mic.textContent = "🎤"; try { rec && rec.stop(); } catch (e) {} };
+  const start = () => {
+    if (!R) return alert(T("इस फ़ोन में बोलकर लिखना नहीं चलता, नीचे लिखकर जोड़ें", "Voice not supported, please type below"));
+    on = true; mic.textContent = "⏹"; mic.style.animation = "glow .8s infinite alternate";
+    rec = new R();
+    rec.lang = S.lang === "en" ? "en-IN" : "hi-IN";
+    rec.interimResults = true;
+    rec.onresult = (e) => {
+      const r = e.results[e.results.length - 1];
+      if (r.isFinal) take(r[0].transcript); else heard.textContent = "… " + r[0].transcript;
+    };
+    rec.onerror = (e) => { if (e.error === "not-allowed") { stop(); alert(T("माइक की इजाज़त नहीं मिली", "Mic permission denied")); } };
+    rec.onend = () => { if (on) setTimeout(() => { if (on) try { rec.start(); } catch (e) {} }, 250); };
+    try { rec.start(); } catch (e) {}
+  };
+  mic.onclick = () => (on ? stop() : start());
+
+  /* ---- सब सेव करना ---- */
+  const kk = (s) => String(s || "").trim().toLowerCase();
+  save.onclick = async () => {
+    stop();
+    const rows = [...list.children].filter((r) => !r._empty()).map((r) => r._get()).reverse();
+    const bad = rows.filter((r) => !r.name).length;
+    if (bad) return alert(T(bad + " लाइन में नाम नहीं है, लाल डिब्बा भरें या ✖ से हटाएँ", bad + " rows have no name"));
+    const v = ven.value.trim();
+    save.disabled = true; save.textContent = "⏳ " + T("सेव हो रहा है...", "Saving...");
+    let added = 0, upd = 0;
+    for (const r of rows) {
+      const ex = ITEMS.filter(mine).find((x) => (kk(x.Item) === kk(r.name) || kk(nm(x)) === kk(r.name)) && kk(x.vendor) === kk(v) && kk(x.size) === kk(r.size));
+      const data = { Item: r.name, vendor: v, size: r.size, unit: r.unit, buyPrice: r.buy, sellPrice: r.sell, shop: S.shop };
+      try { data.alt = /[\u0900-\u097F]/.test(r.name) ? toEng(r.name) : await toHindi(r.name); } catch (e) {}
+      try {
+        if (ex) {
+          if ((Number(ex.buyPrice) || 0) !== r.buy || (Number(ex.sellPrice) || 0) !== r.sell) {
+            await updateDoc(doc(db, "items", ex.id), { buyPrice: r.buy, sellPrice: r.sell });
+            addDoc(collection(db, "history"), { Item: ex.Item, vendor: ex.vendor || "", unit: ex.unit || r.unit, size: ex.size || "", shop: S.shop,
+              oldBuy: Number(ex.buyPrice) || 0, newBuy: r.buy, oldSell: Number(ex.sellPrice) || 0, newSell: r.sell, t: Date.now() }).catch(() => {});
+            upd++;
+          }
+        } else { data.t = Date.now(); await addDoc(collection(db, "items"), data); added++; }
+      } catch (e) {}
+    }
+    save.disabled = false;
+    list.innerHTML = ""; cur = null; newDraft(); paint();
+    alert("✔️ " + T(added + " नए सामान जुड़े, " + upd + " के भाव बदले", added + " added, " + upd + " prices updated"));
+    ov.style.display = "none";
+    go("pList");
+  };
+
+  /* ---- खोलने का बटन (जोड़ें पेज पर, छोटा) ---- */
+  const open = E("button", "btn btn2", "🎤 " + T("बोलकर लिस्ट बनाएँ (कई सामान एक साथ)", "Voice list (many items at once)"), "margin:0 0 10px;padding:11px;font-size:.98em");
+  const form = $("addTitle").closest(".box");
+  form.before(open);
+  open.onclick = () => { ov.style.display = "block"; if (!cur) newDraft(); paint(); };
+  close.onclick = () => {
+    if ([...list.children].some((r) => !r._empty()) && !confirm(T("लिस्ट सेव नहीं हुई, फिर भी बंद करें?", "List not saved. Close anyway?"))) return;
+    stop(); ov.style.display = "none";
+  };
+  paint();
+})();
