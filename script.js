@@ -3820,3 +3820,114 @@ $("pSet").querySelectorAll("button").forEach((b) => {
 
   render();
 })();
+/* ===== चार कामों का पहला हिस्सा: Google लॉगिन + डेटा पर मालिक का नाम + बेच भाव बोलकर सुनाना ===== */
+(function () {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+  const AUTH = "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+  /* ---- 1. Google से लॉगिन (लॉगिन पेज पर) ---- */
+  const gBtn = E("button", "btn btn2", "🔐 " + T("Google से लॉगिन करें", "Sign in with Google"), "margin-top:14px");
+  const orTxt = E("div", "mut", T("— या —", "— or —"), "margin-top:12px");
+  const recap = $("recap");
+  if (recap) recap.before(orTxt, gBtn);
+  gBtn.onclick = async () => {
+    try {
+      const A = await import(AUTH);
+      const p = new A.GoogleAuthProvider();
+      p.setCustomParameters({ prompt: "select_account" });
+      try { await A.signInWithPopup(auth, p); }
+      catch (e) {
+        if (/popup|cancelled|blocked|operation-not-supported/i.test(String(e.code || e.message))) await A.signInWithRedirect(auth, p);
+        else throw e;
+      }
+    } catch (e) {
+      alert(T("Google लॉगिन नहीं हुआ: ", "Google sign-in failed: ") + (e.code || e.message) +
+        (/operation-not-allowed/.test(String(e.code)) ? T("\n(Firebase में Google वाला लॉगिन अभी चालू नहीं है)", "\n(Google sign-in is not enabled in Firebase yet)") : ""));
+    }
+  };
+  import(AUTH).then((A) => A.getRedirectResult(auth).catch(() => {}));
+
+  /* ---- 2. सेटिंग में: फ़ोन वाले खाते से Google जोड़ना (ताकि दोनों से वही डेटा खुले) ---- */
+  const box = E("div", "box");
+  box.append(E("h3", "", "🔐 " + T("लॉगिन और खाता", "Login and account"), "margin:0 0 8px"));
+  const who = E("div", "mut", "", "margin-bottom:8px;font-weight:700");
+  const link = E("button", "btn btn2", "🔗 " + T("अपना Google खाता जोड़ें", "Link my Google account"));
+  box.append(who, link);
+  $("pSet").append(box);
+  const showWho = () => {
+    const u = auth.currentUser;
+    if (!u) return;
+    const g = (u.providerData || []).find((p) => p.providerId === "google.com");
+    const ph = (u.providerData || []).find((p) => p.providerId === "phone");
+    who.textContent = (ph ? "📱 " + (ph.phoneNumber || u.phoneNumber || "") + "  " : "") + (g ? "✉️ " + (g.email || "") : "");
+    link.style.display = g ? "none" : "";
+  };
+  setTimeout(showWho, 1500);
+  link.onclick = async () => {
+    try {
+      const A = await import(AUTH);
+      const p = new A.GoogleAuthProvider();
+      p.setCustomParameters({ prompt: "select_account" });
+      await A.linkWithPopup(auth.currentUser, p);
+      showWho();
+      alert("✔️ " + T("Google खाता जुड़ गया। अब फ़ोन नंबर या Google, किसी से भी लॉगिन करें, यही डेटा खुलेगा।", "Google linked. Now either phone or Google opens the same data."));
+    } catch (e) {
+      const c = String(e.code || e.message);
+      alert(/already-in-use|credential-already/.test(c) ? T("ये Google खाता किसी और लॉगिन से जुड़ चुका है।", "This Google account is already used by another login.")
+        : /operation-not-allowed/.test(c) ? T("Firebase में Google वाला लॉगिन अभी चालू नहीं है।", "Google sign-in is not enabled in Firebase yet.")
+        : T("नहीं जुड़ा: ", "Could not link: ") + c);
+    }
+  };
+
+  /* ---- 3. हर सामान पर मालिक का नाम (uid) लगाना — आगे प्राइवेसी के लिए ---- */
+  const stamp = async () => {
+    const u = auth.currentUser;
+    if (!u || !navigator.onLine) return;
+    for (const x of ITEMS) if (!x.uid) { x.uid = u.uid; updateDoc(doc(db, "items", x.id), { uid: u.uid }).catch(() => {}); }
+    if (localStorage.getItem("rlStamp1") === u.uid) return;
+    let ok = true;
+    for (const c of ["history", "shops", "vendors", "cats"]) {
+      try {
+        const s = await getDocs(collection(db, c));
+        for (const d of s.docs) if (!d.data().uid) await updateDoc(doc(db, c, d.id), { uid: u.uid }).catch(() => { ok = false; });
+      } catch (e) { ok = false; }
+    }
+    if (ok) localStorage.setItem("rlStamp1", u.uid);
+  };
+  const oldOn = window.onItems;
+  window.onItems = (s) => { if (oldOn) oldOn(s); setTimeout(stamp, 2000); };
+  setTimeout(stamp, 4000);
+
+  /* ---- 4. सामान पर दबाने से बेच भाव बोलना ---- */
+  if (S.speak === undefined) { S.speak = true; saveS(); }
+  const UH = { "किलो": "किलो", "ग्राम": "ग्राम", "लीटर": "लीटर", "पीस": "पीस", "पैकेट": "पैकेट", "दर्जन": "दर्जन", "डिब्बा": "डिब्बा", "बोरी": "बोरी" };
+  const say = (x) => {
+    if (!window.speechSynthesis) return;
+    const name = /[\u0900-\u097F]/.test(x.Item || "") ? x.Item : (x.alt || x.Item || "");
+    const price = Number(x.sellPrice) || 0;
+    if (!price) return;
+    const r = Math.floor(price), p = Math.round((price - r) * 100);
+    const t = name.replace(/(rs\.?)\s*[\d.]+|[\d.]+\s*(g|gm|kg|ml)\b/gi, " ") + ", " + r + " रुपये" + (p ? " " + p + " पैसे" : "") + " " + (UH[x.unit] || "");
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = "hi-IN";
+    const v = speechSynthesis.getVoices().find((v) => /hi[-_]IN/i.test(v.lang));
+    if (v) u.voice = v;
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+  };
+  const oldS = window.openSheet;
+  window.openSheet = (x) => {
+    oldS(x);
+    const b = E("button", "btn btn2", "🔊 " + T("भाव सुनें", "Hear price"));
+    b.onclick = () => say(x);
+    const share = $("sheetBox").querySelector("button");
+    if (share) share.before(b); else $("sheetBox").append(b);
+    if (S.speak) say(x);
+  };
+  const sp = E("label", "", null, "display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:600");
+  const cb = E("input"); cb.type = "checkbox"; cb.checked = !!S.speak; cb.style.width = "22px"; cb.style.height = "22px";
+  cb.onchange = () => { S.speak = cb.checked; saveS(); };
+  sp.append(cb, document.createTextNode("🔊 " + T("सामान पर दबाने से बेच भाव बोलकर सुनाएँ", "Speak sell price when an item is tapped")));
+  box.append(sp);
+})();
