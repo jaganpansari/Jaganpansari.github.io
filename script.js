@@ -3710,3 +3710,113 @@ $("pSet").querySelectorAll("button").forEach((b) => {
 
   render();
 })();
+/* ===== सर्च का मिलान सख़्त + हिंदी नाम में नंबर/RS न आएँ ===== */
+(function () {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+  const simp = (s) => {
+    let t = String(s || "");
+    if (/[\u0900-\u097F]/.test(t)) t = toEng(t);
+    return t.toLowerCase().replace(/[^a-z0-9 ]/g, " ")
+      .replace(/ng\b/g, "n").replace(/ph/g, "f").replace(/z/g, "j").replace(/w/g, "v").replace(/ee|ea|ie|y/g, "i").replace(/oo|ou/g, "u")
+      .replace(/sh/g, "s").replace(/(kh|q|c(?!h))/g, "k").replace(/gh/g, "g").replace(/bh/g, "b").replace(/dh/g, "d").replace(/th/g, "t")
+      .replace(/([a-z])\1+/g, "$1").replace(/a\b/g, "").replace(/\s+/g, " ").trim();
+  };
+  const lev = (a, b) => {
+    const m = a.length, n = b.length;
+    if (!m || !n) return m || n;
+    let p = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+      const c = [i];
+      for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      p = c;
+    }
+    return p[n];
+  };
+  const sim = (a, b) => (a && b ? 1 - lev(a, b) / Math.max(a.length, b.length) : 0);
+
+  /* शब्द तभी मिलेगा जब नाम का कोई शब्द उन्हीं अक्षरों से शुरू हो, या लगभग पूरा एक जैसा हो */
+  const tokOk = (w, v) => (v.startsWith(w) || (v.length >= 3 && w.startsWith(v)) || (w.length >= 4 && v.length >= 4 && sim(w, v) >= 0.75)) ? 1 : 0;
+  const score = (q, x) => {
+    const qt = simp(q).split(" ").filter((w) => w.length >= 2 && !/^\d+$/.test(w));
+    if (!qt.length) return 0;
+    let best = 0;
+    for (const nmv of [x.Item, x.alt, nm(x)]) {
+      const ns = simp(nmv);
+      if (!ns) continue;
+      const nt = ns.split(" ");
+      const hit = qt.filter((w) => nt.some((v) => tokOk(w, v))).length;
+      const need = qt.length >= 3 ? qt.length - 1 : qt.length;
+      let s = hit >= need ? hit / qt.length : 0;
+      const qc = qt.join(""), nc = nt.join("");
+      if (qc.length >= 3 && nc.startsWith(qc)) s = Math.max(s, 1);
+      best = Math.max(best, s);
+    }
+    return best;
+  };
+  window.__srchScore = score;
+
+  /* पिछले "मिलते-जुलते" डिब्बे को हटाकर नए नियम से बनाना */
+  const bulk = (x) => {
+    const m = /^\s*([\d.]+)\s*([^\d\s.]+)\s*$/.exec(String(x.size || ""));
+    if (!m) return false;
+    const q = parseFloat(m[1]), w = m[2];
+    if (/^(दर्जन|dozen|dz|peace|piece|pieces|pcs|pc|पीस|नग)$/i.test(w) && x.unit === "पीस" && q > 1) return true;
+    const cat = (u) => (/^(किलो|kg|kgs|kilo)$/i.test(u) ? "किलो" : /^(लीटर|l|ltr|litre|liter)$/i.test(u) ? "लीटर" : /^(ग्राम|g|gm|gms|gram)$/i.test(u) ? "ग्राम" : null);
+    return q !== 1 && cat(w) && cat(w) === x.unit;
+  };
+  const oldR = render;
+  render = function () {
+    oldR();
+    [...$("list").children].forEach((d) => { const h = d.firstElementChild; if (h && /^🔎/.test(h.textContent)) d.remove(); });
+    const q = $("q").value.trim();
+    if (q.length < 2) return;
+    const shown = new Set([...$("list").querySelectorAll(".card")].map((c) => { const n = c.querySelector(".nm"); return n && n.childNodes[0] ? n.childNodes[0].textContent.trim().toLowerCase() : ""; }));
+    const cand = ITEMS.filter(mine).map((x) => ({ x, s: score(q, x) })).filter((o) => o.s >= 0.6 && !(shown.has(nm(o.x).trim().toLowerCase()) && (!curVen || (o.x.vendor || "—") === curVen)))
+      .sort((a, b) => b.s - a.s).slice(0, 8);
+    if (!cand.length) return;
+    const box = E("div", "", null, "margin-top:10px");
+    box.append(E("div", "mut", "🔎 " + T("मिलते-जुलते सामान (सब होलसेलर)", "Similar items (all wholesalers)"), "font-weight:700;margin:4px 6px 6px"));
+    cand.forEach(({ x }) => {
+      const r = E("div", "", null, "display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:6px;border-radius:14px;background:var(--card);box-shadow:0 1px 4px #0002;cursor:pointer");
+      const left = E("div", "", null, "flex:1;min-width:0");
+      const other = nm(x) === x.Item ? x.alt : x.Item;
+      left.append(E("div", "", nm(x) + (other && other !== nm(x) ? " (" + other + ")" : ""), "font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"));
+      left.append(E("div", "mut", (x.vendor || "—") + (x.size && !bulk(x) ? " • " + x.size : ""), "font-size:.85em"));
+      r.append(left, E("div", "", "₹" + (x.sellPrice || 0), "font-weight:800;color:var(--acc);font-size:1.1em"));
+      r.onclick = () => window.openSheet(x);
+      box.append(r);
+    });
+    $("list").append(box);
+  };
+
+  /* ---- हिंदी नाम: सिर्फ़ नाम वाले शब्द, नंबर/70G/RS.15 नहीं; Google का पहला सही सुझाव ---- */
+  const clean = (t) => String(t || "").replace(/(rs\.?|₹)\s*[\d.]+/gi, " ").replace(/\b[\d.]+\s*(kg|kgs|g|gm|gms|ml|l|ltr|pcs|pc|p)?\b/gi, " ").replace(/[()\-_/.,]+/g, " ").replace(/\s+/g, " ").trim();
+  const hi = async (t) => {
+    const c0 = clean(t);
+    if (!c0) return "";
+    try {
+      const r = await fetch("https://inputtools.google.com/request?itc=hi-t-i0-und&num=5&text=" + encodeURIComponent(c0));
+      const j = await r.json();
+      const c = (j[1][0][1] || []).filter(Boolean);
+      const want = simp(c0);
+      return c.find((h) => !/[ऋृ]/.test(h) && sim(simp(h), want) >= 0.5) || c.find((h) => !/[ऋृ]/.test(h)) || c[0] || "";
+    } catch (e) { return ""; }
+  };
+  toHindi = hi;
+  /* पुराने सामान: जिनके हिंदी नाम में अंक या "रस." जैसा कचरा आ गया, उन्हें एक बार ठीक करना */
+  (async () => {
+    if (localStorage.getItem("rlAltFix2")) return;
+    for (let i = 0; i < 40 && !ITEMS.length; i++) await new Promise((ok) => setTimeout(ok, 500));
+    if (!ITEMS.length || !navigator.onLine) return;
+    const bad = ITEMS.filter(mine).filter((x) => x.Item && !/[\u0900-\u097F]/.test(x.Item) && /\d/.test(x.Item) && /[०-९\d]|रस\./.test(x.alt || ""));
+    let fail = 0;
+    for (const x of bad) {
+      const h = await hi(x.Item);
+      if (!h) { fail++; continue; }
+      if (h !== x.alt) await updateDoc(doc(db, "items", x.id), { alt: h }).catch(() => {});
+    }
+    if (!fail) localStorage.setItem("rlAltFix2", "1");
+  })();
+
+  render();
+})();
