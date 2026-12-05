@@ -3564,3 +3564,149 @@ $("pSet").querySelectorAll("button").forEach((b) => {
     }, true);
   }
 })();
+/* ===== मिलते-जुलते नाम वाली सर्च + pcs + हिसाब वाले सामान का साइज़ टैग छिपाना + सही हिंदी नाम ===== */
+(function () {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+
+  /* ---- नाम को आवाज़ के हिसाब से सरल करना (ring = rin, peece = piece) ---- */
+  const simp = (s) => {
+    let t = String(s || "");
+    if (/[\u0900-\u097F]/.test(t)) t = toEng(t);
+    return t.toLowerCase().replace(/[^a-z0-9 ]/g, " ")
+      .replace(/ng\b/g, "n").replace(/ph/g, "f").replace(/z/g, "j").replace(/w/g, "v").replace(/ee|ea|ie|y/g, "i").replace(/oo|ou/g, "u")
+      .replace(/sh/g, "s").replace(/(kh|q|c(?!h))/g, "k").replace(/gh/g, "g").replace(/bh/g, "b").replace(/dh/g, "d").replace(/th/g, "t")
+      .replace(/([a-z])\1+/g, "$1").replace(/a\b/g, "").replace(/\s+/g, " ").trim();
+  };
+  const lev = (a, b) => {
+    if (a === b) return 0;
+    const m = a.length, n = b.length;
+    if (!m || !n) return m || n;
+    let p = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+      const c = [i];
+      for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      p = c;
+    }
+    return p[n];
+  };
+  const sim = (a, b) => (a && b ? 1 - lev(a, b) / Math.max(a.length, b.length) : 0);
+  const score = (q, x) => {
+    const qs = simp(q), qt = qs.split(" ").filter((w) => w.length > 1);
+    if (!qs) return 0;
+    let best = 0;
+    for (const nmv of [x.Item, x.alt, nm(x)]) {
+      const ns = simp(nmv);
+      if (!ns) continue;
+      const nt = ns.split(" ");
+      let s = sim(qs.replace(/ /g, ""), ns.replace(/ /g, ""));
+      if (ns.includes(qs) || (qs.length >= 3 && ns.replace(/ /g, "").includes(qs.replace(/ /g, "")))) s = Math.max(s, 0.95);
+      if (qt.length) {
+        const hits = qt.map((w) => Math.max(...nt.map((v) => (v.startsWith(w) && w.length >= 3 ? 1 : sim(w, v)))));
+        const good = hits.filter((h) => h >= 0.6);
+        s = Math.max(s, good.length ? (good.reduce((a, b) => a + b, 0) / qt.length) * Math.min(1, good.length / Math.min(qt.length, nt.length)) : 0);
+      }
+      best = Math.max(best, s);
+    }
+    return best;
+  };
+  window.__srchScore = score;
+
+  /* ---- हिसाब वाले सामान ("12 peace", "15 लीटर") का साइज़ टैग छिपाना ---- */
+  const CNT = /^(दर्जन|dozen|dz|peace|piece|pieces|pcs|pc|पीस|नग)$/i;
+  const CAT = (w) => (/^(किलो|kg|kgs|kilo)$/i.test(w) ? "किलो" : /^(लीटर|l|ltr|litre|liter)$/i.test(w) ? "लीटर" : /^(ग्राम|g|gm|gms|gram)$/i.test(w) ? "ग्राम" : null);
+  const bulk = (x) => {
+    const m = /^\s*([\d.]+)\s*([^\d\s.]+)\s*$/.exec(String(x.size || ""));
+    if (!m) return false;
+    const q = parseFloat(m[1]), w = m[2];
+    if (CNT.test(w) && x.unit === "पीस" && q > 1) return true;
+    if (q !== 1 && CAT(w) && CAT(w) === x.unit) return true;
+    return false;
+  };
+  /* ---- सर्च के नीचे मिलते-जुलते सामान ---- */
+  const oldR = render;
+  render = function () {
+    oldR();
+    const q = $("q").value.trim();
+    if (q.length < 2) return;
+    const shown = new Set([...$("list").querySelectorAll(".card")].map((c) => { const n = c.querySelector(".nm"); return n && n.childNodes[0] ? n.childNodes[0].textContent.trim().toLowerCase() : ""; }));
+    const cand = ITEMS.filter(mine).map((x) => ({ x, s: score(q, x) })).filter((o) => o.s >= 0.55 && !(shown.has(nm(o.x).trim().toLowerCase()) && (!curVen || (o.x.vendor || "—") === curVen)))
+      .sort((a, b) => b.s - a.s).slice(0, 8);
+    if (!cand.length) return;
+    const box = E("div", "", null, "margin-top:10px");
+    box.append(E("div", "mut", "🔎 " + T("मिलते-जुलते सामान (सब होलसेलर)", "Similar items (all wholesalers)"), "font-weight:700;margin:4px 6px 6px"));
+    cand.forEach(({ x }) => {
+      const r = E("div", "", null, "display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:6px;border-radius:14px;background:var(--card);box-shadow:0 1px 4px #0002;cursor:pointer");
+      const left = E("div", "", null, "flex:1;min-width:0");
+      const other = nm(x) === x.Item ? x.alt : x.Item;
+      left.append(E("div", "", nm(x) + (other && other !== nm(x) ? " (" + other + ")" : ""), "font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"));
+      left.append(E("div", "mut", (x.vendor || "—") + (x.size && !bulk(x) ? " • " + x.size : ""), "font-size:.85em"));
+      r.append(left, E("div", "", "₹" + (x.sellPrice || 0), "font-weight:800;color:var(--acc);font-size:1.1em"));
+      r.onclick = () => window.openSheet(x);
+      box.append(r);
+    });
+    $("list").append(box);
+  };
+
+  const key = (n, v, z) => [n, v, z].map((s) => String(s || "").trim().toLowerCase()).join("|");
+  const oldR2 = render;
+  render = function () {
+    oldR2();
+    const map = new Map();
+    ITEMS.filter(mine).forEach((x) => map.set(key(nm(x), x.vendor || "—", x.size), x));
+    $("list").querySelectorAll(".card").forEach((c) => {
+      const n = c.querySelector(".nm"), sz = c.querySelector(".tag.size");
+      if (!n || !sz) return;
+      const ven = [...c.querySelectorAll(".tag")].find((t) => !t.classList.contains("size"));
+      const x = map.get(key(n.childNodes[0] ? n.childNodes[0].textContent : "", ven ? ven.textContent : "—", sz.textContent));
+      if (x && bulk(x)) sz.style.display = "none";
+    });
+  };
+
+  const oldS = window.openSheet;
+  window.openSheet = (x) => { oldS(x); if (bulk(x)) { const sub = $("sheetBox").querySelector(".mut"); if (sub && x.size) sub.textContent = sub.textContent.replace(x.size, "").trim(); } };
+
+  /* ---- Piece → pcs ---- */
+  const fixText = (root) => {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let t;
+    while ((t = w.nextNode())) if (/\bPieces?\b/.test(t.nodeValue)) t.nodeValue = t.nodeValue.replace(/\bPieces?\b/g, "pcs");
+  };
+  if (S.lang === "en") {
+    new MutationObserver((ms) => ms.forEach((m) => {
+      if (m.type === "characterData") { if (/\bPieces?\b/.test(m.target.nodeValue)) m.target.nodeValue = m.target.nodeValue.replace(/\bPieces?\b/g, "pcs"); }
+      else m.addedNodes.forEach((n) => (n.nodeType === 3 ? (/\bPieces?\b/.test(n.nodeValue) && (n.nodeValue = n.nodeValue.replace(/\bPieces?\b/g, "pcs"))) : n.nodeType === 1 && fixText(n)));
+    })).observe(document.body, { childList: true, subtree: true, characterData: true });
+    fixText(document.body);
+  }
+
+  /* ---- सही हिंदी नाम: "rin" → रिन, "ऋण" नहीं ---- */
+  const pickHi = async (t) => {
+    try {
+      const r = await fetch("https://inputtools.google.com/request?itc=hi-t-i0-und&num=5&text=" + encodeURIComponent(t));
+      const j = await r.json();
+      const c = (j[1][0][1] || []).filter(Boolean);
+      const want = simp(t);
+      const ok = c.filter((h) => !/[ऋृ]/.test(h));
+      const pool = ok.length ? ok : c;
+      pool.sort((a, b) => sim(simp(b), want) - sim(simp(a), want));
+      return pool[0] || "";
+    } catch (e) { return ""; }
+  };
+  toHindi = pickHi;
+  /* पुराने सामान में जहाँ "ऋ" वाला ग़लत नाम बना है, उसे एक बार ठीक करना */
+  (async () => {
+    if (localStorage.getItem("rlAltFix1")) return;
+    for (let i = 0; i < 40 && !ITEMS.length; i++) await new Promise((ok) => setTimeout(ok, 500));
+    if (!ITEMS.length || !navigator.onLine) return;
+    const bad = ITEMS.filter(mine).filter((x) => x.Item && !/[\u0900-\u097F]/.test(x.Item) && /[ऋृ]/.test(x.alt || ""));
+    let fail = 0;
+    for (const x of bad) {
+      const h = await pickHi(x.Item);
+      if (!h) { fail++; continue; }
+      if (h !== x.alt) await updateDoc(doc(db, "items", x.id), { alt: h }).catch(() => {});
+    }
+    if (!fail) localStorage.setItem("rlAltFix1", "1");
+  })();
+
+  render();
+})();
