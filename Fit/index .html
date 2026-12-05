@@ -519,3 +519,245 @@ applyTheme();renderToggles();renderHome();
 </script>
 </body>
 </html>
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#140B06">
+<title>मेरा फ़िट भारत – कसरत</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: जोशीला, देसी, आसान. IDEA: अखाड़े की घंटी और गानों की ताल.
+   PICTURE: बड़ा गोल टाइमर और इंसानी परछाइयाँ. COLOUR/TYPE: गहरा बैकग्राउंड, चुना हुआ रंग, Baloo 2.
+   LAYOUT: फ़ोन की एक कॉलम, नीचे नेविगेशन, बीच में बड़ा "शुरू करो". */
+:root{--bg:#140B06;--card:#2A1608;--ink:#FFF4E6;--muted:#D9BFA3;--acc:#FF7A1A;--on:#1A0D05;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 'Baloo 2',system-ui,sans-serif;overflow-x:clip}
+body.big{font-size:20px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{max-width:520px;margin:0 auto;min-height:100vh;padding:16px 18px 104px}
+.view{display:none}.view.on{display:block}
+h1{font-size:1.75rem;line-height:1.05;margin:0}
+h2{font-size:1.25rem;margin:18px 0 10px}
+.muted{color:var(--muted)}
+.row{display:flex;align-items:center;gap:10px}
+.sp{justify-content:space-between}
+.card{background:var(--card);border-radius:22px;padding:14px 16px;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+.brand{font-size:1.6rem;font-weight:800;line-height:1.05}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border-radius:999px;padding:4px;margin:12px 0;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+.tabs button{border:0;background:none;border-radius:999px;min-height:44px;font-weight:800;color:var(--muted)}
+.tabs button.on{background:var(--acc);color:var(--on)}
+.btn{border:0;border-radius:16px;min-height:52px;padding:0 18px;font-weight:800;font-size:1.05rem;background:var(--acc);color:var(--on)}
+.btn.ghost{background:var(--card);color:var(--ink)}
+.btn.warn{background:transparent;border:2px solid #DC2626;color:#DC2626}
+.round{width:46px;height:46px;border-radius:50%;border:0;background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center;flex:none}
+.chip{border:0;border-radius:999px;padding:4px 14px;min-height:40px;font-weight:700;background:var(--card);color:var(--ink)}
+.chip.on{background:var(--acc);color:var(--on)}
+.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-weight:700;max-width:90vw;z-index:9;display:none}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+.hero{background:var(--acc);color:var(--on);border-radius:28px;padding:18px;display:flex;gap:16px;align-items:center;margin-top:16px}
+.ringbox{position:relative;width:112px;height:112px;flex:none}
+.ringbox svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringtxt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.streak{display:flex;align-items:center;gap:4px;border:2px solid var(--acc);border-radius:999px;padding:2px 12px 2px 8px;font-weight:800}
+.sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.set{border:0;border-radius:22px;min-height:130px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;color:#120a05}
+.set b{font-size:1.05rem;line-height:1.1}.set small{font-weight:700;opacity:.8}
+.mic{width:100%;margin-top:14px;display:flex;align-items:center;gap:12px;background:var(--card);border:2px solid var(--acc);border-radius:22px;padding:10px 14px;color:var(--ink);text-align:left}
+.mic .dot{width:46px;height:46px;border-radius:50%;background:var(--acc);color:var(--on);display:flex;align-items:center;justify-content:center;flex:none}
+.mic.live .dot{animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.12)}}
+</style>
+<section id="v-home" class="view on" aria-label="होम">
+  <div class="row sp">
+    <div><div class="brand"><span style="color:#F07A1A">मेरा</span> <span>फ़िट</span> <span style="color:#1E9E4A">भारत</span></div><div class="muted" style="font-size:.9rem">रोज़ कुछ कदम, सेहत के संग</div><div style="font-weight:700;margin-top:6px" id="greet">नमस्ते</div></div>
+    <div class="row">
+      <button class="round" aria-label="मेरे गाने" data-go="songs"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+      <button class="round" aria-label="सेटिंग" data-go="settings" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+      <div class="streak" title="लगातार दिन"><svg width="20" height="20" viewBox="0 0 24 24" fill="var(--acc)" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4 1-6 1-9z"/></svg><span id="streak">0</span></div>
+    </div>
+  </div>
+  <div class="hero">
+    <div class="ringbox"><svg viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="46" fill="none" stroke="rgba(0,0,0,.18)" stroke-width="12"/><circle id="homeRing" cx="56" cy="56" r="46" fill="none" stroke="var(--on)" stroke-width="12" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="289"/></svg>
+      <div class="ringtxt"><b id="todayMin" style="font-size:1.8rem">0</b><small id="goalTxt" style="font-weight:700">/10 मिनट</small></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+      <small style="font-weight:700">आज की कसरत</small>
+      <b style="font-size:1.3rem;line-height:1.05">10 मिनट वज़न घटाओ</b>
+      <button class="btn" style="background:var(--on);color:var(--acc)" data-quick="0">▶ शुरू करो</button>
+    </div>
+  </div>
+  <button class="mic" id="micHome" aria-label="बोलकर आदेश दो">
+    <span class="dot"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></span>
+    <span><b style="display:block;line-height:1.1">बोलो, ऐप सुनेगी</b><span class="muted" id="micHint">जैसे "खड़े वाला सेट शुरू करो"</span></span>
+  </button>
+  <h2>तैयार सेट</h2>
+  <div class="sets" id="quickSets"></div>
+  <h2>सारे सेट</h2>
+  <div class="sets" id="allSets"></div>
+</section>
+
+<style>
+.exrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
+.exrow input{width:24px;height:24px;accent-color:var(--acc);flex:none}
+.lvl{font-size:.75rem;font-weight:800;border-radius:999px;padding:0 8px;flex:none}
+.l1{background:#2DD4BF;color:#04211D}.l2{background:#FFC53D;color:#1A1204}.l3{background:#FF6B6B;color:#1A0404}
+.note{border:2px solid #FFC53D;border-radius:16px;padding:10px 12px;margin:10px 0;font-size:.92rem}
+.pick{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<section id="v-setup" class="view" aria-label="सेट तैयार करो">
+  <div class="row"><button class="round" aria-label="वापस" data-go="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><h1 id="setTitle">सेट</h1></div>
+  <div id="setNote"></div>
+  <div class="pick" id="lvlPick" style="margin-top:12px"></div>
+  <div id="exList" style="margin-top:6px"></div>
+  <h2>हर कसरत कितनी देर</h2>
+  <div class="pick" id="workPick"></div>
+  <h2>बीच में आराम</h2>
+  <div class="pick" id="restPick"></div>
+  <h2>गाने</h2>
+  <div class="pick" id="musicPick"></div>
+  <p class="muted" id="setSum" style="margin:14px 0 8px"></p>
+  <button class="btn" style="width:100%" id="goRun">▶ शुरू करो</button>
+</section>
+
+<style>
+.stage{border-radius:28px;background:var(--acc);height:240px;display:flex;align-items:flex-end;justify-content:center;position:relative;overflow:hidden;color:var(--on)}
+.stage .glow{position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.25);top:18px}
+.stage .tag{position:absolute;top:12px;left:12px;background:var(--on);color:var(--acc);border-radius:999px;padding:0 12px;font-size:.8rem;font-weight:700}
+.bigring{position:relative;width:150px;height:150px;flex:none}
+.bigring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.bigring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.8rem;color:var(--acc)}
+.prog{display:flex;gap:4px}.prog i{flex:1;height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 15%,transparent)}
+.ctrl{display:grid;grid-template-columns:1fr 76px 1fr;gap:12px;align-items:center;margin-top:16px}
+#ytRunBox iframe{width:100%;height:100%;display:block}
+.play{width:76px;height:76px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center}
+</style>
+<section id="v-run" class="view" aria-label="कसरत चालू">
+  <div class="row sp">
+    <button class="round" aria-label="कसरत बंद करो" id="quit"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="muted" id="runPos">1/8</div>
+    <button class="round" aria-label="बोलकर आदेश" id="micRun"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></button>
+  </div>
+  <div class="prog" id="prog" style="margin:12px 0"></div>
+  <div class="stage" id="stage"><div class="glow"></div><div class="tag">एआई ट्रेनर का वीडियो यहाँ आएगा</div><div id="figure" style="position:relative"></div><div id="ytRunBox" style="position:absolute;inset:0;display:none;background:#000"><div id="ytRun"></div></div></div>
+  <div class="row sp" style="margin-top:14px">
+    <div><div id="phase" class="muted" style="font-weight:700">तैयार हो जाओ</div><div id="exName" style="font-size:2rem;font-weight:800;line-height:1">—</div><div id="exTip" class="muted"></div></div>
+    <div class="bigring"><svg viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="64" fill="none" stroke="var(--card)" stroke-width="12"/><circle id="runRing" cx="75" cy="75" r="64" fill="none" stroke="var(--acc)" stroke-width="12" stroke-linecap="round" stroke-dasharray="402" stroke-dashoffset="0"/></svg><b id="secs">0</b></div>
+  </div>
+  <div class="row" style="margin-top:12px"><button class="chip" id="minus" style="flex:1">− 10 सेकंड</button><button class="chip" id="plus" style="flex:1">+ 10 सेकंड</button></div>
+  <div class="card" style="margin-top:12px"><span class="muted">आगे:</span> <b id="nextName">—</b> <span class="muted" id="songName"></span></div>
+  <div class="ctrl">
+    <button class="btn ghost" id="prev">पिछली</button>
+    <button class="play" id="pp" aria-label="रोको"><svg id="ppIcon" width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+    <button class="btn" id="next">अगली</button>
+  </div>
+  <button class="btn warn" style="width:100%;margin-top:12px" id="pain">दर्द हुआ – ये कसरत रोको</button>
+</section>
+
+<section id="v-done" class="view" aria-label="पूरा हुआ">
+  <div style="text-align:center;padding-top:40px">
+    <div style="font-size:4rem;line-height:1;color:var(--acc);font-weight:800">शाबाश!</div>
+    <p style="font-size:1.2rem" id="doneTxt"></p>
+    <button class="btn" data-go="home" style="width:100%">होम पर चलो</button>
+  </div>
+</section>
+
+<style>
+.ytbox{aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000;margin:10px 0}
+.ytbox iframe{width:100%;height:100%;display:block}
+.inp{width:100%;min-height:48px;border-radius:14px;border:0;padding:0 14px;font-size:16px;background:var(--bg);color:var(--ink)}
+.clip{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:18px;padding:10px 12px;margin-bottom:8px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+</style>
+<section id="v-songs" class="view" aria-label="मेरे गाने">
+  <div class="row"><button class="round" aria-label="वापस" data-go="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><h1>मेरे गाने</h1></div>
+  <div class="card" style="margin-top:14px">
+    <label for="ytLink" style="font-weight:700">1. यूट्यूब का लिंक डालो</label>
+    <div class="row" style="margin-top:6px"><input id="ytLink" class="inp" placeholder="https://youtu.be/..." inputmode="url"><button class="btn" id="ytLoad" style="flex:none">खोलो</button></div>
+    <div id="edTools" hidden>
+      <div class="ytbox"><div id="ytEdit"></div></div>
+      <div style="font-weight:700">2. वीडियो चलाओ, अंतरा जहाँ से शुरू हो वहाँ "यहाँ से" दबाओ, जहाँ खत्म हो वहाँ "यहाँ तक"</div>
+      <div class="two" style="margin-top:8px">
+        <div><label for="cStart" class="muted">शुरू (मिनट:सेकंड)</label><input id="cStart" class="inp" value="0:00"><button class="chip" style="width:100%;margin-top:6px" id="setStart">यहाँ से</button></div>
+        <div><label for="cEnd" class="muted">खत्म (मिनट:सेकंड)</label><input id="cEnd" class="inp" value="0:40"><button class="chip" style="width:100%;margin-top:6px" id="setEnd">यहाँ तक</button></div>
+      </div>
+      <label for="cName" class="muted" style="display:block;margin-top:10px">3. नाम</label>
+      <input id="cName" class="inp" placeholder="जैसे: हनुमान चालीसा – अंतरा">
+      <div class="two" style="margin-top:10px"><button class="btn ghost" id="cTry">▶ सुनकर देखो</button><button class="btn" id="cSave">सेव करो</button></div>
+    </div>
+  </div>
+  <h2>मेरी प्लेलिस्ट</h2>
+  <div id="clipList"></div>
+  <p class="muted" style="font-size:.85rem">गाने यूट्यूब से चलते हैं, इसलिए इंटरनेट चाहिए। बिना इंटरनेट वाला MP3 मोड अगले चरण में आएगा।</p>
+</section>
+
+<style>
+.bigtap{width:min(78vw,300px);aspect-ratio:1;border-radius:50%;border:0;margin:10px auto;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--acc);color:var(--on);box-shadow:0 0 0 14px color-mix(in srgb,var(--acc) 22%,transparent)}
+.bigtap:active{transform:scale(.97)}
+.breath{width:200px;height:200px;border-radius:50%;margin:20px auto;background:color-mix(in srgb,var(--acc) 30%,transparent);display:flex;align-items:center;justify-content:center;transition:transform 4s ease-in-out}
+.breath b{width:120px;height:120px;border-radius:50%;background:var(--acc);color:var(--on);display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1}
+.wbar{display:flex;align-items:center;gap:8px;margin:4px 0}.wbar i{display:block;height:14px;border-radius:7px;background:var(--acc)}
+.q{margin:10px 0 4px;font-weight:700}
+</style>
+<section id="v-med" class="view" aria-label="ध्यान और जप">
+  <div class="row"><button class="round" aria-label="वापस" data-go="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><h1>ध्यान-जप</h1></div>
+  <div class="tabs" id="medTabs"><button data-mt="jap">जप</button><button data-mt="dhyan">ध्यान</button><button data-mt="pran">प्राणायाम</button></div>
+  <div id="mt-jap">
+    <div class="pick" id="mantras"></div>
+    <input id="myMantra" class="inp" style="margin-top:8px" placeholder="अपना मंत्र लिखो" hidden>
+    <button class="bigtap" id="japBtn" aria-label="जप गिनो"><span id="japText" style="font-weight:800;font-size:1.3rem;padding:0 20px;text-align:center"></span><b id="japCount" style="font-size:3.6rem;line-height:1">0</b><small style="font-weight:700">108 में से · दबाओ</small></button>
+    <div class="row sp"><span>आज की माला: <b id="malaToday">0</b></span><button class="chip" id="japReset">शून्य करो</button></div>
+    <div class="tg" style="border:0"><span>ऐप भी मंत्र बोले</span><button class="sw" id="japSay" aria-label="ऐप भी मंत्र बोले" aria-pressed="false"></button></div>
+  </div>
+  <div id="mt-dhyan" hidden>
+    <div class="pick" id="dTimes"></div>
+    <div class="pick" id="dSounds" style="margin-top:8px"></div>
+    <div class="bigring" style="margin:24px auto;width:200px;height:200px"><svg viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="64" fill="none" stroke="var(--card)" stroke-width="10"/><circle id="dRing" cx="75" cy="75" r="64" fill="none" stroke="var(--acc)" stroke-width="10" stroke-linecap="round" stroke-dasharray="402" stroke-dashoffset="0"/></svg><b id="dLeft" style="font-size:2.4rem">5:00</b></div>
+    <button class="btn" style="width:100%" id="dGo">शुरू करो</button>
+    <p class="muted" style="font-size:.85rem">ओम की धुन फ़ोन में ही बनती है, इंटरनेट नहीं चाहिए। खत्म होने पर हल्की घंटी बजेगी।</p>
+  </div>
+  <div id="mt-pran" hidden>
+    <div class="pick" id="pTypes"></div>
+    <div class="breath" id="breath"><b id="bText">तैयार</b></div>
+    <p style="text-align:center;margin:0">चक्कर: <b id="pRound">0</b> / 10</p>
+    <button class="btn" style="width:100%;margin-top:10px" id="pGo">शुरू करो</button>
+    <div class="note">कपालभाति, भस्त्रिका खाली पेट करें। बीपी, दिल की बीमारी, हर्निया, गर्भावस्था या हाल के ऑपरेशन में डॉक्टर से पूछकर ही करें। चक्कर आए तो रुकें।</div>
+  </div>
+</section>
+
+<section id="v-diet" class="view" aria-label="डाइट">
+  <div class="row"><button class="round" aria-label="वापस" data-go="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><h1>डाइट</h1></div>
+  <div class="card" style="margin-top:14px" id="dietQ"></div>
+  <div id="dietPlan"></div>
+  <div class="card" style="margin-top:12px">
+    <b>आज का हिसाब</b>
+    <div class="tg"><span>पानी: <b id="water">0</b> / 8 गिलास</span><span class="row"><button class="round" id="wMinus" aria-label="एक गिलास कम">−</button><button class="round" style="background:var(--acc);color:var(--on)" id="wPlus" aria-label="एक गिलास और">+</button></span></div>
+    <div id="dayChecks"></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <b>हफ़्ते का वज़न</b>
+    <div class="row" style="margin-top:8px"><input id="wtIn" class="inp" inputmode="decimal" placeholder="आज का वज़न (किलो)" aria-label="आज का वज़न किलो में"><button class="btn" id="wtSave" style="flex:none">लिखो</button></div>
+    <div id="wtChart" style="margin-top:10px"></div>
+  </div>
+  <p class="muted" style="font-size:.85rem;margin-top:14px">यह सामान्य जानकारी है, इलाज नहीं। कोई बीमारी हो, गर्भावस्था हो या दवा चल रही हो, तो डॉक्टर से पूछकर ही डाइट बदलें।</p>
+</section>
+
+<style>
+.tg{display:flex;align-items:center;justify-content:space-between;min-height:54px;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,transparent);gap:12px}
+.sw{width:54px;height:32px;border-radius:999px;border:0;padding:3px;background:var(--muted);display:flex;flex:none}
+.sw::after{content:"";width:26px;height:26px;border-radius:50%;background:#fff}
+.sw[aria-pressed=true]{background:var(--acc);justify-content:flex-end}
+.swatch{width:46px;height:46px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;border:2px solid var(--muted)}
+.swatch span{width:22px;height:22px;border-radius:50%}
+.swatch[aria-pressed=true]{border:3px solid var(--ink)}
+</style>
+<section id=
