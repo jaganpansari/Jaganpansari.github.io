@@ -4242,11 +4242,11 @@ $("pSet").querySelectorAll("button").forEach((b) => {
   /* ---- 5. नई साफ़ सेटिंग: हर डिब्बा एक लाइन, दबाने पर खुले ---- */
   const status = (box) => {
     const t = (box.querySelector("h3") || {}).textContent || "";
-    if (/खाता|Account|लॉगिन/.test(t)) { const m = box.querySelector(".mut"); return m ? mask(m.textContent.replace(/[📱📧✉️]/gu, "").trim().split(/\s{2,}|\n/)[0]) : ""; }
-    if (/भाषा|Language/.test(t)) return S.lang === "en" ? "English" : "हिंदी";
+    if (/खाता|Account|लॉगिन/i.test(t)) { const m = box.querySelector(".mut"); return m ? mask(m.textContent.replace(/[📱📧✉️]/gu, "").trim().split(/\s{2,}|\n/)[0]) : ""; }
+    if (/भाषा|Language/i.test(t)) return S.lang === "en" ? "English" : "हिंदी";
     if (/PIN/.test(t)) return S.pin ? T("चालू", "On") : T("बंद", "Off");
-    if (/दिखावट|Display|Look/.test(t)) return T("रंग, डार्क मोड, अक्षर", "Colour, dark, font");
-    if (/बैकअप|Backup/.test(t)) {
+    if (/दिखावट|Display|Look/i.test(t)) return T("रंग, डार्क मोड, अक्षर", "Colour, dark, font");
+    if (/बैकअप|Backup/i.test(t)) {
       const b = Number(localStorage.getItem("rlBak") || 0);
       if (!b) return T("अभी नहीं बना", "None yet");
       const d = Math.floor((Date.now() - b) / 864e5);
@@ -4255,7 +4255,7 @@ $("pSet").querySelectorAll("button").forEach((b) => {
     if (box.dataset.k === "wk") return box.dataset.n ? box.dataset.n + " " + T("वर्कर", "workers") : "";
     return "";
   };
-  const RENAME = [[/बैकअप और बिना नेट/, "बैकअप"], [/लॉगिन और खाता/, "खाता"], [/Excel से सामान$/, "Excel से सामान डालें"]];
+  const RENAME = [[/बैकअप और बिना नेट/, "बैकअप"], [/लॉगिन और खाता/, "खाता"], [/Excel से सामान$/, "Excel से सामान डालें"], [/Backup and offline/, "Backup"], [/Login and account/, "Account"]];
   const fixHead = (box) => {
     const h = box.querySelector(":scope > h3"); if (!h) return;
     box.classList.add("acc");
@@ -4272,7 +4272,7 @@ $("pSet").querySelectorAll("button").forEach((b) => {
     const sv = status(box), se = h.querySelector(".st");
     if (se.textContent !== sv) se.textContent = sv;
   };
-  const ORDER = [/खाता|Account|लॉगिन/, /दिखावट|Display|Look/, /भाषा|Language/, /PIN/, /बैकअप|Backup/, /Excel/, /इतिहास|History/, /सुझाव|Feedback|Suggest/];
+  const ORDER = [/खाता|Account|लॉगिन/i, /दिखावट|Display|Look/i, /भाषा|Language/i, /PIN/, /बैकअप|Backup/i, /Excel/i, /इतिहास|History/i, /सुझाव|Feedback|Suggest/i];
   let busy = false;
   const organize = () => {
     const P = $("pSet"); if (!P || busy) return;
@@ -4284,7 +4284,7 @@ $("pSet").querySelectorAll("button").forEach((b) => {
       /* AI चाबी वाला डिब्बा हटाओ */
       boxes.forEach((b) => { if (/AI/.test(head(b)) && /चाबी|key/i.test(head(b))) b.remove(); });
       /* भाव का इतिहास: दो डिब्बे हैं, पुराना ("इतिहास देखें") छिपाओ, 🧹 वाला बटन इतिहास में डालो */
-      const hist = boxes.filter((b) => /इतिहास|History/.test(head(b)) && b.isConnected);
+      const hist = boxes.filter((b) => /इतिहास|History/i.test(head(b)) && b.isConnected);
       if (hist.length > 1) hist.slice(0, -1).forEach((b) => { if (!b.dataset.dup) { b.style.display = "none"; b.dataset.dup = "1"; } });
       const hBox = hist[hist.length - 1];
       kids.forEach((k) => { if (k.tagName === "BUTTON" && /🧹/.test(k.textContent) && hBox) { k.style.marginTop = "10px"; hBox.append(k); } });
@@ -4302,7 +4302,7 @@ $("pSet").querySelectorAll("button").forEach((b) => {
       if (now.some((k, i) => k !== want[i]) || P.lastElementChild !== want[want.length - 1]) want.forEach((b) => P.append(b));
       /* वर्कर को सिर्फ़ खाता, भाषा, दिखावट, वर्कर */
       sorted.forEach((b) => {
-        const keep = ROLE !== "worker" || b === wkBox || /खाता|Account|लॉगिन|भाषा|Language|दिखावट|Display|Look/.test(head(b));
+        const keep = ROLE !== "worker" || b === wkBox || /खाता|Account|लॉगिन|भाषा|Language|दिखावट|Display|Look/i.test(head(b));
         const dv = keep ? "" : "none";
         if (b.style.display !== dv) b.style.display = dv;
         fixHead(b);
