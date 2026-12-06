@@ -4316,3 +4316,74 @@ $("pSet").querySelectorAll("button").forEach((b) => {
     if (P) new MutationObserver(() => { if (!busy) setTimeout(organize, 50); }).observe(P, { childList: true, subtree: true, characterData: true });
   });
 })();
+
+/* ===== सुधार 35: नया लॉगिन पेज (नमूना 3) ===== */
+(() => {
+  const L = $("login"); if (!L) return;
+  const box = L.querySelector(".box"); if (!box) return;
+  const st = document.createElement("style");
+  st.textContent =
+    "body.lgn{background:#fff7ef}" +
+    "#login .box{background:transparent!important;box-shadow:none!important;text-align:left!important;margin-top:28px!important}" +
+    "#login .lgBrand{display:flex;align-items:center;gap:12px}" +
+    "#login .lgIco{width:58px;height:58px;border-radius:18px;background:#ff7a00;display:flex;align-items:center;justify-content:center;font-size:32px;flex:none}" +
+    "#login .lgBrand h2{margin:0;font-size:1.7em}#login .lgSub{opacity:.6;font-weight:600;font-size:.9em}" +
+    "#login .lgSl{font-size:1.85em;font-weight:900;line-height:1.25;margin:26px 0 6px}#login .lgSl b{color:#e85d04}" +
+    "#login .lgPt{opacity:.7;font-size:.9em;margin-bottom:16px}" +
+    "#login .lgCh{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px}" +
+    "#login .lgCh span{background:#fff;border:1px solid #f1d6bd;border-radius:14px;padding:5px 10px;font-size:.8em;font-weight:600;color:#a14a00}" +
+    "body.dark.lgn,html.dark body.lgn{background:#1b1410}body.dark #login .lgCh span{background:#2a2019;border-color:#5a3a20;color:#ffb070}";
+  document.head.append(st);
+  const tz = box.querySelector(".tarazu"), h2 = box.querySelector("h2");
+  const top = E("div");
+  const fill = () => {
+    const T = (h, e) => (S.lang === "en" ? e : h);
+    top.innerHTML = "";
+    const br = E("div", "lgBrand"), ic = E("div", "lgIco", "⚖️"), tx = E("div");
+    tx.append(E("h2", "", "Rate List"), E("div", "lgSub", T("दुकान का भाव", "Shop price list")));
+    br.append(ic, tx);
+    const sl = E("div", "lgSl");
+    sl.append(T("भाव याद रखो,", "Remember prices,"), E("br"), E("b", "", T("मुनाफ़ा बढ़ाओ", "grow profit")));
+    const ch = E("div", "lgCh");
+    [T("🔊 भाव बोले", "🔊 Speaks prices"), T("🎤 बोलकर लिस्ट", "🎤 Voice list"), T("📴 बिना नेट", "📴 Works offline")].forEach((t) => ch.append(E("span", "", t)));
+    top.append(br, sl, E("div", "lgPt", T("हर सामान का ख़रीद-बेच भाव, सबसे सस्ता होलसेलर — एक जगह।", "Buy & sell price of every item, cheapest wholesaler — in one place.")), ch);
+  };
+  fill();
+  box.querySelectorAll('div,p,span').forEach((d) => { if (/^\s*—.*—\s*$/.test(d.textContent) && d.children.length === 0) d.style.textAlign = 'center'; });
+  if (tz) tz.remove();
+  if (h2) h2.replaceWith(top); else box.prepend(top);
+  box.addEventListener("click", () => setTimeout(fill, 50));
+  const mark = () => document.body.classList.toggle("lgn", getComputedStyle(L).display !== "none");
+  mark(); new MutationObserver(mark).observe(L, { attributes: true }); 
+  const ap = $("app"); if (ap) new MutationObserver(mark).observe(ap, { attributes: true });
+})();
+
+/* ===== सुधार 36: लॉगिन सिर्फ़ Google से (नंबर वाला OTP हटाया) ===== */
+(() => {
+  const L = $("login"); if (!L) return;
+  const st = document.createElement("style");
+  st.textContent = "#login #cc,#login #phone,#login #sendOtp,#login #otp,#login #verOtp{display:none!important}";
+  document.head.append(st);
+  const row = $("phone") && $("phone").closest(".row"); if (row) row.style.display = "none";
+  L.querySelectorAll("button").forEach((b) => {
+    if (/Google/.test(b.textContent)) { b.className = "btn"; b.style.marginTop = "6px"; b.style.fontSize = "1.05em"; }
+  });
+  L.querySelectorAll("div").forEach((d) => { if (!d.children.length && /^\s*—.*—\s*$/.test(d.textContent)) d.style.display = "none"; });
+})();
+
+/* ===== सुधार 37: वर्कर के फ़ोन में मालिक वाली दुकान अपने-आप चुनो ===== */
+(() => {
+  const fix = () => {
+    if (ROLE !== "worker" || !ITEMS.length || ITEMS.some(mine)) return;
+    const cnt = {};
+    ITEMS.forEach((x) => { const s = x.shop || "मेरी दुकान"; cnt[s] = (cnt[s] || 0) + 1; });
+    const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+    if (!best || best === S.shop) return;
+    S.shop = best; saveS();
+    const ss = $("shopSel");
+    if (ss) { if (![...ss.options].some((o) => o.value === best)) ss.prepend(new Option(best, best)); ss.value = best; }
+    render();
+  };
+  const old = window.onItems;
+  window.onItems = (s) => { if (old) old(s); setTimeout(fix, 0); };
+})();
