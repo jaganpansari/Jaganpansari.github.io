@@ -3931,3 +3931,68 @@ $("pSet").querySelectorAll("button").forEach((b) => {
   sp.append(cb, document.createTextNode("🔊 " + T("सामान पर दबाने से बेच भाव बोलकर सुनाएँ", "Speak sell price when an item is tapped")));
   box.append(sp);
 })();
+/* ===== सुधार 33: भाव पर दबाओ तो सिर्फ़ भाव बोले, बाकी कार्ड पर दबाओ तो Edit खिड़की ===== */
+(() => {
+  const st = document.createElement("style");
+  st.textContent = "#list .card .spk{font-size:.75em;margin-left:4px;opacity:.85}" +
+    "#list .card .sell{cursor:pointer;padding:2px 0 2px 8px}" +
+    "#list .card .sell.talk{transform:scale(1.08);transition:transform .15s}";
+  document.head.append(st);
+
+  const say = (x) => {
+    if (!window.speechSynthesis) return;
+    const name = /[ऀ-ॿ]/.test(x.Item || "") ? x.Item : (x.alt || x.Item || "");
+    const price = Number(x.sellPrice) || 0;
+    if (!price) return;
+    const r = Math.floor(price), p = Math.round((price - r) * 100);
+    const t = name.replace(/(rs\.?)\s*[\d.]+|[\d.]+\s*(g|gm|kg|ml)\b/gi, " ") + ", " + r + " रुपये" + (p ? " " + p + " पैसे" : "") + " " + (x.unit || "");
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = "hi-IN";
+    const v = speechSynthesis.getVoices().find((v) => /hi[-_]IN/i.test(v.lang));
+    if (v) u.voice = v;
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+  };
+
+  /* भाव वाले हिस्से पर दबाया या नहीं, यह पहले पकड़ लो */
+  let onlySpeak = null;
+  document.addEventListener("click", (e) => {
+    const card = e.target.closest && e.target.closest("#list .card");
+    if (!card) return;
+    const sell = card.querySelector(".sell");
+    const col = sell && sell.parentElement;
+    if (col && col !== card && col.contains(e.target)) {
+      onlySpeak = sell;
+      setTimeout(() => { onlySpeak = null; }, 0);
+    }
+  }, true);
+
+  const oldS = window.openSheet;
+  window.openSheet = (x) => {
+    if (onlySpeak) {
+      const el = onlySpeak; onlySpeak = null;
+      el.classList.add("talk"); setTimeout(() => el.classList.remove("talk"), 300);
+      say(x);
+      return;
+    }
+    const keep = S.speak; S.speak = false;
+    try { oldS(x); } finally { S.speak = keep; }
+  };
+
+  /* हर भाव के पास 🔊 निशान */
+  const addIcons = () => {
+    const L = $("list"); if (!L) return;
+    L.querySelectorAll(".card .sell").forEach((s) => {
+      if (!s.querySelector(".spk")) s.append(E("span", "spk", "🔊"));
+    });
+  };
+  const L = $("list");
+  if (L) new MutationObserver(addIcons).observe(L, { childList: true, subtree: true });
+  addIcons();
+})();
+(() => {
+  const hide = () => document.querySelectorAll("#pSet label").forEach((l) => { if (/दबाने से बेच भाव|Speak sell price/.test(l.textContent)) l.remove(); });
+  hide(); setTimeout(hide, 3000);
+})();
+
