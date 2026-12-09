@@ -48,6 +48,29 @@ onAuthStateChanged(auth, async (u) => {
   localStorage.setItem(key, o);
   if (!cached) setO(o); else if (cached !== o) location.reload();
 });
+/* ===== सुधार 39 के छोटे औज़ार: साइज़ एक जैसा लिखना, रोमन हिंदी अंक ===== */
+const __sz = (s) => String(s || "").toLowerCase().replace(/\s+/g, "")
+  .replace(/(grams|gram|gms|gm|ग्राम)$/, "g").replace(/(kgs|kilo|किलो)$/, "kg").replace(/(litre|liter|ltr|लीटर)$/, "l").replace(/(मिली)$/, "ml")
+  .replace(/(pieces|piece|peace|pcs|pc|पीस|नग)$/, "pcs");
+const __RN = { ek: "एक", do: "दो", teen: "तीन", tin: "तीन", char: "चार", chaar: "चार", panch: "पांच", paanch: "पांच", pach: "पांच", chhe: "छह", che: "छह", chha: "छह", chhah: "छह",
+  saat: "सात", sat: "सात", aath: "आठ", ath: "आठ", nau: "नौ", das: "दस", gyarah: "ग्यारह", barah: "बारह", terah: "तेरह", chaudah: "चौदह", pandrah: "पंद्रह", solah: "सोलह",
+  satrah: "सत्रह", atharah: "अठारह", unnis: "उन्नीस", bees: "बीस", bis: "बीस", pachis: "पच्चीस", pachchis: "पच्चीस", tees: "तीस", tis: "तीस", chalis: "चालीस", chaalis: "चालीस",
+  pachas: "पचास", pachaas: "पचास", saath: "साठ", sath: "साठ", sattar: "सत्तर", assi: "अस्सी", nabbe: "नब्बे", dedh: "डेढ़", dhai: "ढाई", dhaai: "ढाई", sade: "साढ़े", saade: "साढ़े", sadhe: "साढ़े" };
+const __BIG = /^(sau|so|sao|saw|सौ|सो)$|^(hazar|hazaar|hajar|hajaar|hazzar|हज़ार|हजार|हज़ार)$/i;
+const __romHi = (s) => {
+  const t = String(s || "").replace(/ज़/g, "ज़").replace(/हज़ार/g, "हजार").split(/\s+/);
+  const big = (w) => __BIG.test(w || "");
+  const out = t.map((w, i) => {
+    const lw = w.toLowerCase();
+    const prev = (t[i - 1] || "").toLowerCase();
+    if (big(w) && (/^[\d.]+$/.test(prev) || __RN[prev] || /[\u0900-\u097F]/.test(prev) && !big(prev))) return /^(sau|so|sao|saw|सौ|सो)$/i.test(w) ? "सौ" : "हजार";
+    if (big(w)) return w;
+    if (__RN[lw] && (big(t[i + 1]) || big(t[i - 1]) || (big(t[i - 2]) && __RN[(t[i - 1] || "").toLowerCase()]))) return __RN[lw];
+    return w;
+  });
+  return out.join(" ");
+};
+const __EN = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
 
 const $ = (id) => document.getElementById(id);
 const S = Object.assign({ theme: "orange", dark: false, cur: "₹", font: 16, bold: false, showPct: true, dual: false, sort: "az", shop: "मेरी दुकान", pin: "" }, JSON.parse(localStorage.getItem("rlS") || "{}"));
@@ -3466,6 +3489,7 @@ $("pSet").querySelectorAll("button").forEach((b) => {
     "पचपन": 55, "साठ": 60, "पैंसठ": 65, "सत्तर": 70, "पचहत्तर": 75, "अस्सी": 80, "पचासी": 85, "नब्बे": 90, "पचानवे": 95, "डेढ़": 1.5, "ढाई": 2.5 };
   const isN = (w) => /^\d+(\.\d+)?$/.test(w) || W[w] !== undefined;
   const fixNums = (s) => {
+    s = __romHi(s);
     const t = String(s).replace(/[०-९]/g, (d) => "०१२३४५६७८९".indexOf(d)).replace(/(\d)[,](\d{3})/g, "$1$2").split(/\s+/).filter(Boolean);
     const out = [];
     for (let i = 0; i < t.length; i++) {
@@ -3540,14 +3564,13 @@ $("pSet").querySelectorAll("button").forEach((b) => {
     return { buy, unit, note: "" };
   };
   const findEx = (r) => {
-    const g = r._f, n = kk(g.name.value), v = kk(ven ? ven.value : ""), z = kk(g.size.value);
+    const g = r._f, n = kk(g.name.value), v = kk(ven ? ven.value : ""), z = __sz(g.size.value);
     if (!n) return null;
-    const mineI = ITEMS.filter(mine);
-    return mineI.find((x) => (kk(x.Item) === n || kk(nm(x)) === n || kk(x.alt) === n) && kk(x.vendor) === v && kk(x.size) === z) ||
-      mineI.find((x) => (kk(x.Item) === n || kk(nm(x)) === n || kk(x.alt) === n) && kk(x.vendor) === v) || null;
+    const same = ITEMS.filter(mine).filter((x) => (kk(x.Item) === n || kk(nm(x)) === n || kk(x.alt) === n) && kk(x.vendor) === v);
+    return same.find((x) => __sz(x.size) === z) || (!z ? same.find((x) => !__sz(x.size)) || null : null);
   };
   const refresh = () => {
-    if (!list || ov.style.display === "none") return;
+    if (!list || ov.style.display === "none" || (save && save.disabled)) return;
     [...list.children].forEach((r) => {
       if (!r._f) return;
       let b = r.querySelector(".vl-info");
@@ -3692,7 +3715,10 @@ $("pSet").querySelectorAll("button").forEach((b) => {
       const other = nm(x) === x.Item ? x.alt : x.Item;
       left.append(E("div", "", nm(x) + (other && other !== nm(x) ? " (" + other + ")" : ""), "font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"));
       left.append(E("div", "mut", (x.vendor || "—") + (x.size && !bulk(x) ? " • " + x.size : ""), "font-size:.85em"));
-      r.append(left, E("div", "", "₹" + (x.sellPrice || 0), "font-weight:800;color:var(--acc);font-size:1.1em"));
+      const rt = E("div", "", null, "text-align:right");
+      rt.append(E("div", "", "₹" + (x.sellPrice || 0), "font-weight:800;color:var(--acc);font-size:1.1em"));
+      if (typeof ROLE === "undefined" || ROLE !== "worker") rt.append(E("div", "mut", T("ख़रीद ", "Buy ") + "₹" + (x.buyPrice || 0), "font-size:.8em"));
+      r.append(left, rt);
       r.onclick = () => window.openSheet(x);
       box.append(r);
     });
@@ -3834,7 +3860,10 @@ $("pSet").querySelectorAll("button").forEach((b) => {
       const other = nm(x) === x.Item ? x.alt : x.Item;
       left.append(E("div", "", nm(x) + (other && other !== nm(x) ? " (" + other + ")" : ""), "font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"));
       left.append(E("div", "mut", (x.vendor || "—") + (x.size && !bulk(x) ? " • " + x.size : ""), "font-size:.85em"));
-      r.append(left, E("div", "", "₹" + (x.sellPrice || 0), "font-weight:800;color:var(--acc);font-size:1.1em"));
+      const rt = E("div", "", null, "text-align:right");
+      rt.append(E("div", "", "₹" + (x.sellPrice || 0), "font-weight:800;color:var(--acc);font-size:1.1em"));
+      if (typeof ROLE === "undefined" || ROLE !== "worker") rt.append(E("div", "mut", T("ख़रीद ", "Buy ") + "₹" + (x.buyPrice || 0), "font-size:.8em"));
+      r.append(left, rt);
       r.onclick = () => window.openSheet(x);
       box.append(r);
     });
@@ -4386,4 +4415,162 @@ $("pSet").querySelectorAll("button").forEach((b) => {
   };
   const old = window.onItems;
   window.onItems = (s) => { if (old) old(s); setTimeout(fix, 0); };
+})();
+
+/* ===== सुधार 38: "📲 ऐप इंस्टॉल करें" बटन (सिर्फ़ Chrome में खुली हो और इंस्टॉल न हो तब) ===== */
+(() => {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+  const installed = () => matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: minimal-ui)").matches || navigator.standalone === true || document.referrer.startsWith("android-app://");
+  if (installed()) return;
+  let ev = null;
+  const btns = [];
+  const st = document.createElement("style");
+  st.textContent = ".instBar{display:flex;align-items:center;gap:8px;background:#fff3e0;border:1px solid #ffcc80;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:.9em}" +
+    ".instBar button{margin:0 0 0 auto;width:auto;padding:8px 14px;white-space:nowrap;flex:none}.instBar .x{background:none;border:0;font-size:1.1em;opacity:.5;padding:4px;margin:0;width:auto}" +
+    "body.dark .instBar{background:#2a2019;border-color:#5a3a20}";
+  document.head.append(st);
+  const help = () => alert(T("ऐप फ़ोन में डालने के लिए:\n\n1. Chrome में ऊपर दाएँ ⋮ (तीन बिंदु) दबाएँ\n2. \"ऐप इंस्टॉल करें\" या \"होम स्क्रीन में जोड़ें\" दबाएँ\n\nफ़ोन में ⚖️ आइकन आ जाएगा।",
+    "To install:\n\n1. Tap ⋮ (three dots) at top right in Chrome\n2. Tap \"Install app\" or \"Add to Home screen\""));
+  const go = async () => {
+    if (ev) { ev.prompt(); try { const r = await ev.userChoice; if (r && r.outcome === "accepted") hideAll(); } catch (e) {} ev = null; }
+    else help();
+  };
+  const hideAll = () => btns.forEach((b) => b.remove());
+  const mk = (where, closable) => {
+    const bar = E("div", "instBar");
+    bar.append(E("span", "", "⚖️ " + T("Rate List को फ़ोन में ऐप की तरह डालें", "Install Rate List as an app")));
+    const b = E("button", "btn", "📲 " + T("इंस्टॉल करें", "Install"));
+    b.onclick = go; bar.append(b);
+    if (closable) { const x = E("button", "x", "✖"); x.onclick = () => { bar.remove(); sessionStorage.setItem("rlInstX", "1"); }; bar.append(x); }
+    btns.push(bar); where(bar);
+  };
+  /* लॉगिन पेज पर */
+  const L = $("login"), box = L && L.querySelector(".box");
+  if (box) mk((b) => box.append(b), false);
+  /* लिस्ट पेज पर ऊपर */
+  const P = $("pList");
+  if (P && !sessionStorage.getItem("rlInstX")) mk((b) => P.prepend(b), true);
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ev = e; });
+  window.addEventListener("appinstalled", hideAll);
+})();
+
+/* ===== सुधार 39: बोलकर लिस्ट की कमियाँ + भाव का इतिहास (पहले-अब का मुक़ाबला) ===== */
+(() => {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+  /* ---- मात्रा: "one piece" → "1pcs" ---- */
+  const normQty = (v) => {
+    let s = String(v || "").trim(); if (!s) return s;
+    s = (window.__fixNums ? window.__fixNums(__romHi(s)) : s).split(/\s+/).map((w) => (__EN[w.toLowerCase()] !== undefined ? String(__EN[w.toLowerCase()]) : w)).join(" ");
+    const m = /^([\d.]+)\s*(pieces|piece|peace|pcs|pc|पीस|नग)$/i.exec(s);
+    return m ? m[1] + "pcs" : s;
+  };
+  setInterval(() => {
+    document.querySelectorAll("input").forEach((f) => {
+      let r = f.parentElement; for (let i = 0; i < 3 && r && !r._f; i++) r = r.parentElement;
+      if (!r || !r._f || r._f.size !== f || document.activeElement === f) return;
+      const n = normQty(f.value); if (n !== f.value) { f.value = n; f.dispatchEvent(new Event("input", { bubbles: true })); }
+    });
+  }, 700);
+
+  /* ---- 🧹 वाला अलग बटन हटाओ (अब इतिहास के अंदर है) ---- */
+  [...$("pSet").children].forEach((k) => { if (k.tagName === "BUTTON" && /🧹/.test(k.textContent)) k.remove(); });
+
+  /* ---- नया इतिहास: हर सामान का पहले vs अब ---- */
+  const pct = (a, b) => (a ? Math.round(((b - a) / a) * 1000) / 10 : 0);
+  const arrow = (a, b) => (b > a ? "🔺" : b < a ? "🔻" : "➖");
+  const clr = (a, b) => (b > a ? "#d32f2f" : b < a ? "#2e7d32" : "inherit");
+  const open = async () => {
+    const m = $("modalBox"); m.innerHTML = "";
+    m.append(E("h3", "", "📈 " + T("भाव का इतिहास", "Price history")), E("div", "mut", "⏳ " + T("खुल रहा है...", "Loading...")));
+    $("modal").classList.add("on");
+    let snap;
+    try { snap = await getDocs(collection(db, "history")); } catch (e) { m.lastChild.textContent = T("इतिहास नहीं खुला: ", "Could not load: ") + (e.code || e.message); return; }
+    const docs = snap.docs.map((d) => ({ ref: d.ref, ...d.data() })).filter((r) => r.t);
+    const G = {};
+    docs.forEach((r) => { const k = (r.Item || "") + "|" + (r.vendor || "") + "|" + (r.size || ""); (G[k] = G[k] || []).push(r); });
+    let groups = Object.values(G).map((a) => {
+      a.sort((p, q) => p.t - q.t);
+      const f = a[0], l = a[a.length - 1];
+      return { a, f, l, b0: Number(f.oldBuy) || 0, b1: Number(l.newBuy) || 0, s0: Number(f.oldSell) || 0, s1: Number(l.newSell) || 0 };
+    });
+    m.innerHTML = "";
+    const up = groups.filter((g) => g.b1 > g.b0).length, dn = groups.filter((g) => g.b1 < g.b0).length;
+    m.append(E("h3", "", "📈 " + T("भाव का इतिहास", "Price history")),
+      E("div", "mut", T(groups.length + " सामान के भाव बदले • 🔺 " + up + " बढ़े • 🔻 " + dn + " घटे", groups.length + " items changed • 🔺 " + up + " up • 🔻 " + dn + " down"), "margin-bottom:8px"));
+    const q = E("input"); q.placeholder = "🔍 " + T("सामान या होलसेलर खोजें", "Search item or wholesaler");
+    const sort = E("select");
+    [["up", T("सबसे ज़्यादा बढ़े पहले", "Biggest rise first")], ["new", T("नए बदलाव पहले", "Latest first")], ["dn", T("सबसे ज़्यादा घटे पहले", "Biggest drop first")]].forEach(([v, t]) => sort.append(new Option(t, v)));
+    sort.style.marginTop = "6px";
+    const L = E("div", "", null, "margin-top:8px");
+    const bars = (g) => {
+      const vals = [g.b0, ...g.a.map((r) => Number(r.newBuy) || 0)], mx = Math.max(...vals, 1);
+      const w = E("div", "", null, "display:flex;align-items:flex-end;gap:3px;height:34px;margin:6px 0 2px");
+      vals.forEach((v, i) => w.append(E("div", "", null, "flex:1;max-width:22px;border-radius:3px 3px 0 0;height:" + Math.max(4, (v / mx) * 34) + "px;background:" + (i === vals.length - 1 ? "var(--acc)" : "#bbb"))));
+      return w;
+    };
+    const draw = () => {
+      L.innerHTML = "";
+      const w = q.value.trim().toLowerCase();
+      let f = groups.filter((g) => !w || ((g.l.Item || "") + " " + (g.l.vendor || "")).toLowerCase().includes(w));
+      const s = sort.value;
+      f.sort((x, y) => (s === "new" ? y.l.t - x.l.t : s === "up" ? pct(y.b0, y.b1) - pct(x.b0, x.b1) : pct(x.b0, x.b1) - pct(y.b0, y.b1)));
+      if (!f.length) L.append(E("div", "mut", T("अभी कोई बदलाव नहीं मिला। किसी सामान का भाव बदलेंगे, तो यहाँ दिखेगा।", "No changes yet. Change an item's price and it will show here.")));
+      f.forEach((g) => {
+        const c = E("div", "card", null, "display:block;padding:10px 12px;margin:6px 0;cursor:pointer");
+        c.append(E("div", "nm", (g.l.Item || "") + (g.l.size ? " (" + g.l.size + ")" : "")), E("span", "tag", g.l.vendor || "—", "background:" + vColor(g.l.vendor)));
+        const line = (lab, a, b) => {
+          const d = E("div", "", null, "margin-top:4px");
+          d.append(lab + ": " + T("पहले ", "was ") + money(a) + " → " + T("अब ", "now ") + money(b) + " ");
+          d.append(E("b", "", a === b ? "➖ " + T("वही", "same") : arrow(a, b) + " " + money(Math.abs(b - a)).replace(S.cur + " ", S.cur) + (a ? " (" + Math.abs(pct(a, b)) + "%)" : ""), "color:" + clr(a, b)));
+          return d;
+        };
+        c.append(line(T("ख़रीद", "Buy"), g.b0, g.b1), line(T("बेच", "Sell"), g.s0, g.s1), bars(g));
+        const fd = new Date(g.f.t), ld = new Date(g.l.t);
+        c.append(E("div", "mut", "📅 " + fd.toLocaleDateString("hi-IN") + " → " + ld.toLocaleDateString("hi-IN") + " • " + g.a.length + T(" बार बदला", " changes") + " ›", "font-size:.85em"));
+        const det = E("div", "", null, "display:none;margin-top:8px;border-top:1px solid #8883;padding-top:6px");
+        g.a.slice().reverse().forEach((r) => {
+          const d = new Date(r.t), row = E("div", "", null, "display:flex;align-items:center;gap:6px;padding:5px 0;font-size:.9em");
+          row.append(E("div", "", null, "flex:1"));
+          row.firstChild.append(E("div", "", T("ख़रीद ", "Buy ") + money(r.oldBuy) + " → " + money(r.newBuy) + " • " + T("बेच ", "Sell ") + money(r.oldSell) + " → " + money(r.newSell)),
+            E("div", "mut", "📅 " + d.toLocaleDateString("hi-IN") + " ⏰ " + d.toLocaleTimeString("hi-IN", { hour: "2-digit", minute: "2-digit" }), "font-size:.85em"));
+          const del = E("button", "", "🗑️", "border:0;background:none;font-size:1.1em;width:auto;margin:0;padding:4px");
+          del.onclick = async (ev) => {
+            ev.stopPropagation();
+            if (!confirm(T("ये एक एंट्री हटाएँ?", "Delete this entry?"))) return;
+            try { await deleteDoc(r.ref); } catch (e) { return alert(e.code || e.message); }
+            g.a.splice(g.a.indexOf(r), 1);
+            if (!g.a.length) groups.splice(groups.indexOf(g), 1);
+            else { g.a.sort((p, q2) => p.t - q2.t); g.f = g.a[0]; g.l = g.a[g.a.length - 1]; g.b0 = Number(g.f.oldBuy) || 0; g.b1 = Number(g.l.newBuy) || 0; g.s0 = Number(g.f.oldSell) || 0; g.s1 = Number(g.l.newSell) || 0; }
+            draw();
+          };
+          row.append(del); det.append(row);
+        });
+        c.append(det);
+        c.onclick = () => { det.style.display = det.style.display === "none" ? "block" : "none"; };
+        L.append(c);
+      });
+    };
+    q.oninput = draw; sort.onchange = draw;
+    const clean = E("button", "btn btn2", "🧹 " + T("हटाए गए सामान का इतिहास साफ़ करें", "Clear history of deleted items"), "margin-top:10px");
+    clean.onclick = async () => {
+      const k = (s) => String(s || "").trim().toLowerCase();
+      const live = new Set(); ITEMS.forEach((x) => [x.Item, x.alt, nm(x)].forEach((n) => n && live.add(k(n) + "|" + k(x.vendor))));
+      const gone = docs.filter((r) => !live.has(k(r.Item) + "|" + k(r.vendor)));
+      if (!gone.length) return alert(T("कोई पुरानी एंट्री नहीं मिली, सब सामान अभी लिस्ट में हैं", "Nothing to clear"));
+      if (!confirm(T(gone.length + " एंट्री ऐसे सामान की हैं जो अब लिस्ट में नहीं है। हटाएँ?", "Delete " + gone.length + " entries of deleted items?"))) return;
+      for (const r of gone) await deleteDoc(r.ref).catch(() => {});
+      alert("✔️ " + gone.length + T(" एंट्री हटाईं", " removed")); open();
+    };
+    const close = E("button", "btn btn2", "✖ " + T("बंद करें", "Close"));
+    close.onclick = () => $("modal").classList.remove("on");
+    m.append(q, sort, L, clean, close);
+    draw();
+  };
+  const hook = () => {
+    $("pSet").querySelectorAll(".box button").forEach((b) => {
+      if (/^📈/.test(b.textContent.trim()) && !b._h39) { b._h39 = 1; b.onclick = open; }
+    });
+    $("pSet").querySelectorAll("button").forEach((b) => { if (/इतिहास देखें|View history/i.test(b.textContent)) b.onclick = open; });
+  };
+  hook(); setTimeout(hook, 2000);
 })();
